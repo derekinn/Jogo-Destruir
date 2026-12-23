@@ -1,0 +1,1062 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Rendering;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// Menu "Jogo > Montar empresa".
+// Cria os materiais, os prefabs que quebram e a cena com o andar inteiro, pronta para jogar.
+// Pode rodar de novo quando quiser: refaz os prefabs e a cena, e mantém os materiais que você mudou.
+public static class GameAssembler
+{
+    // ------------------------------------------------------------------ o que quebra
+
+    class Item
+    {
+        public readonly string Name, Sound;
+        public readonly int Toughness, Price;
+        public readonly Tool MinTool;
+        public Bounds[] Boxes;   // caixas de colisão, só quando a caixa do modelo inteiro não serve
+
+        public Item(string name, int toughness, int price, string sound, Tool minTool = Tool.Hands)
+        {
+            Name = name;
+            Toughness = toughness;
+            Price = price;
+            Sound = sound;
+            MinTool = minTool;
+        }
+    }
+
+    static Bounds Box(float x, float y, float z, float width, float height, float depth) =>
+        new Bounds(new Vector3(x, y, z), new Vector3(width, height, depth));
+
+    static readonly Item[] Items =
+    {
+        //        nome           resistência  preço   som ao quebrar     ferramenta mínima
+        new Item("Telefone",          1,        300, "quebra_plastico"),
+        new Item("Planta",            1,        200, "quebra_vaso") { Boxes = new[] { Box(0f, 0.375f, 0f, 0.42f, 0.75f, 0.42f) } },
+        new Item("Computador",        2,       4000, "quebra_tela"),
+        new Item("Cadeira",           2,        600, "quebra_plastico"),
+        new Item("Tv",                3,       3000, "quebra_tela"),
+        new Item("Mesa",              5,        900, "quebra_madeira"),
+        new Item("Escrivaninha",      6,       1200, "quebra_madeira"),
+
+        new Item("Balcao",            8,       5000, "quebra_madeira")
+        {
+            // Frente alta e tampo baixo atrás, para dar para bater no que está em cima
+            Boxes = new[] { Box(0f, 0.55f, 0.29f, 2.76f, 1.1f, 0.38f), Box(0f, 0.38f, -0.14f, 2.66f, 0.76f, 0.5f) },
+        },
+        new Item("Sofa",              4,       2000, "quebra_madeira"),
+        new Item("Mesa_centro",       1,        350, "quebra_vidro"),
+        new Item("Bebedouro",         2,        700, "quebra_plastico"),
+        new Item("Quadro",            1,        220, "quebra_vidro"),
+        new Item("Lixeira",           1,         60, "quebra_plastico"),
+
+        new Item("Geladeira",         5,       4000, "quebra_metal"),
+        new Item("Microondas",        2,        700, "quebra_tela"),
+        new Item("Cafeteira",         2,       2800, "quebra_vidro"),
+        new Item("Bancada",           8,       1800, "quebra_madeira") { Boxes = new[] { Box(0f, 0.455f, 0f, 2.44f, 0.91f, 0.64f) } },
+        new Item("Prateleira",        1,        180, "quebra_vidro"),
+        new Item("Mesa_copa",         3,        600, "quebra_madeira"),
+        new Item("Cadeira_copa",      1,        150, "quebra_madeira"),
+
+        new Item("Estante",           4,        900, "quebra_metal"),
+        new Item("Caixa_papelao",     1,         40, "quebra_plastico"),
+        new Item("Rack",              6,       8000, "quebra_tela"),
+        new Item("Tambor",            3,        250, "quebra_metal"),
+
+        new Item("Porta_madeira",     3,        500, "quebra_madeira"),
+        new Item("Porta_vidro",       4,       2500, "quebra_vidro", Tool.Extinguisher),
+        new Item("Grade",             8,       1200, "quebra_metal", Tool.Sledgehammer),
+        new Item("Porta_aco",        12,       9000, "quebra_metal", Tool.Sledgehammer),
+
+        // Pontos vitais
+        new Item("Servidor",         40,     250000, "quebra_metal", Tool.Extinguisher),
+        new Item("Gerador",          40,     120000, "quebra_metal", Tool.Sledgehammer),
+        new Item("Cofre",            40,     500000, "quebra_metal", Tool.Sledgehammer),
+    };
+
+    // ------------------------------------------------------------------ cores
+
+    // Mude aqui antes de montar, ou direto nos materiais da pasta Materiais.
+    static readonly Dictionary<string, string> Palette = new Dictionary<string, string>
+    {
+        { "parede", "E3D3B4" }, { "piso", "5E7F8C" }, { "rodape", "F1EDE3" }, { "concreto", "B9AF9C" },
+        { "madeira", "C4824A" }, { "azul", "2F6E86" }, { "petroleo", "34525F" }, { "petroleo2", "446B7C" },
+        { "preto", "17191D" }, { "escuro", "2B2F36" }, { "medio", "59616B" }, { "miolo", "8B929A" },
+        { "metal", "A9B0B6" }, { "claro", "EEEAE0" }, { "papel", "F7F1DF" }, { "pasta", "E8C07A" },
+        { "vermelho", "E0452F" }, { "vermelho2", "B8492F" }, { "laranja", "E4772E" }, { "amarelo", "E3A93B" }, { "verde", "5F9A55" },
+        { "latao", "D9A441" }, { "ouro", "F0BE3C" }, { "dinheiro", "6FA868" },
+        { "vidro", "BFE6EE" }, { "agua", "6FBFE8" },
+        { "pele", "C98A5E" }, { "pele2", "B87849" }, { "camisa", "A9C6DC" }, { "punhoc", "F4F1E8" },
+    };
+
+    // Materiais que terminam em "_luz" brilham. Os que não estão aqui usam 0,8.
+    static readonly Dictionary<string, float> Glow = new Dictionary<string, float>
+    {
+        { "FFF1D6_luz", 3f }, { "5CC8FF_luz", 3f }, { "6BE37A_luz", 3f }, { "FFB03A_luz", 3f },
+    };
+
+    // Materiais transparentes: 0 some, 1 é sólido
+    static readonly Dictionary<string, float> Alpha = new Dictionary<string, float> { { "vidro", 0.3f }, { "agua", 0.62f } };
+
+    static string root;   // pasta "Jogo", onde quer que ela esteja
+
+    // ------------------------------------------------------------------ menu
+
+    [MenuItem("Jogo/Montar empresa")]
+    static void Build()
+    {
+        root = FindRoot();
+        if (!CanBuild()) return;
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+
+        string scenePath = root + "/Cenas/Empresa.unity";
+        if (File.Exists(scenePath) && !EditorUtility.DisplayDialog("Montar de novo?",
+                "A cena Empresa e os prefabs do jogo já existem. Montar de novo apaga as mudanças que você fez neles.",
+                "Montar de novo", "Cancelar")) return;
+
+        try
+        {
+            Progress("Preparando pastas e camadas", 0f);
+            foreach (string folder in new[] { "Materiais", "Prefabs", "Cenas", "Ajustes" })
+                if (!AssetDatabase.IsValidFolder(root + "/" + folder)) AssetDatabase.CreateFolder(root, folder);
+            NameLayers();
+
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            for (int i = 0; i < Items.Length; i++)
+            {
+                Progress("Criando prefab: " + Items[i].Name, 0.1f + 0.6f * i / Items.Length);
+                MakeBreakable(Items[i]);
+            }
+
+            Progress("Montando as salas", 0.75f);
+            LockedDoor storeroom = BuildRooms();
+            Transform furniture = BuildFurniture(out Breakable[] vitals);
+            BuildLights();
+
+            Progress("Criando o jogador e a tela", 0.9f);
+            PlayerAttack player = BuildPlayer();
+            GameManager game = new GameObject("Jogo").AddComponent<GameManager>();
+            Set(game, "breakablesRoot", furniture);
+            Set(game, "vitalPoints", vitals);
+            GameHud hud = BuildHud(game, player, furniture.GetComponentsInChildren<Breakable>().Length);
+            BuildKey(game, hud, storeroom, furniture);
+
+            EditorSceneManager.SaveScene(scene, scenePath);
+            AddToBuild(scenePath);
+            AssetDatabase.SaveAssets();
+            Selection.activeGameObject = player.gameObject;
+        }
+        finally
+        {
+            EditorUtility.ClearProgressBar();
+        }
+
+        EditorUtility.DisplayDialog("Pronto!",
+            "A empresa está montada. Aperte o botão Play, no topo do Unity, e clique na janela do jogo.\n\n" +
+            "WASD anda, o mouse olha, segurar o botão esquerdo bate e R recomeça.", "Bora");
+    }
+
+    static bool CanBuild()
+    {
+        if (EditorApplication.isPlaying)
+            return Refuse("Saia do modo Play antes de montar.");
+        if (GraphicsSettings.currentRenderPipeline == null || Shader.Find("Universal Render Pipeline/Lit") == null)
+            return Refuse("Este projeto não usa o URP. Crie o projeto pelo modelo Universal 3D e coloque a pasta Jogo nele.");
+
+        List<string> needed = new List<string>
+        {
+            "Relogio", "Caneca", "Papeis", "Extintor", "Marreta", "Chave", "Porta_folha", "Elevador_folha",
+            "Punho_direito", "Punho_esquerdo", "Extintor_na_mao", "Marreta_na_mao",
+        };
+        needed.AddRange(Rooms.Select(room => "Sala_" + room));
+        foreach (Item item in Items)
+        {
+            needed.Add(item.Name);
+            needed.Add(item.Name + "_quebrado");
+        }
+
+        List<string> missing = needed.Where(name => LoadModel(name) == null).ToList();
+        return missing.Count == 0 ||
+               Refuse("Faltam modelos em " + root + "/Modelos:\n" + string.Join(", ", missing) +
+                      "\n\nExtraia o zip inteiro dentro da pasta Assets e tente de novo.");
+    }
+
+    static bool Refuse(string message)
+    {
+        EditorUtility.DisplayDialog("Ainda não dá para montar", message, "Entendi");
+        return false;
+    }
+
+    static void Progress(string message, float amount) =>
+        EditorUtility.DisplayProgressBar("Montando o jogo", message, amount);
+
+    static string FindRoot()
+    {
+        const string self = "/Editor/GameAssembler.cs";
+        foreach (string guid in AssetDatabase.FindAssets("GameAssembler"))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (path.EndsWith(self)) return path.Substring(0, path.Length - self.Length);
+        }
+        return "Assets/Jogo";
+    }
+
+    // Dá nome às camadas 8, 9 e 10, se estiverem livres
+    static void NameLayers()
+    {
+        Object[] settings = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset");
+        if (settings.Length == 0) return;
+
+        SerializedObject tags = new SerializedObject(settings[0]);
+        SerializedProperty layers = tags.FindProperty("layers");
+        if (layers == null) return;
+
+        NameLayer(layers, GameLayers.Breakable, "Quebravel");
+        NameLayer(layers, GameLayers.Debris, "Cacos");
+        NameLayer(layers, GameLayers.Player, "Jogador");
+        tags.ApplyModifiedProperties();
+    }
+
+    static void NameLayer(SerializedProperty layers, int index, string name)
+    {
+        SerializedProperty layer = layers.GetArrayElementAtIndex(index);
+        if (string.IsNullOrEmpty(layer.stringValue)) layer.stringValue = name;
+    }
+
+    static void AddToBuild(string scenePath)
+    {
+        List<EditorBuildSettingsScene> scenes = EditorBuildSettings.scenes.Where(s => s.path != scenePath).ToList();
+        scenes.Insert(0, new EditorBuildSettingsScene(scenePath, true));
+        EditorBuildSettings.scenes = scenes.ToArray();
+    }
+
+    // ------------------------------------------------------------------ modelos e materiais
+
+    static GameObject LoadModel(string name) =>
+        AssetDatabase.LoadAssetAtPath<GameObject>(root + "/Modelos/" + name + ".fbx");
+
+    // Põe uma cópia do modelo na cena, já com os materiais do jogo.
+    // A cópia fica solta do FBX, senão o Unity descarta as mudanças na hora de salvar.
+    static GameObject SpawnModel(string name, int layer = 0)
+    {
+        GameObject copy = (GameObject)PrefabUtility.InstantiatePrefab(LoadModel(name));
+        PrefabUtility.UnpackPrefabInstance(copy, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        foreach (Renderer renderer in copy.GetComponentsInChildren<Renderer>(true))
+        {
+            Material[] materials = renderer.sharedMaterials;
+            for (int i = 0; i < materials.Length; i++)
+                materials[i] = GetMaterial(materials[i] == null ? "medio" : materials[i].name);
+            renderer.sharedMaterials = materials;
+        }
+        SetLayer(copy, layer);
+        return copy;
+    }
+
+    static GameObject SpawnModel(string name, Transform parent, Vector3 position, float angle, int layer = 0)
+    {
+        GameObject copy = SpawnModel(name, layer);
+        Put(copy.transform, parent, position, Quaternion.Euler(0f, angle, 0f));
+        return copy;
+    }
+
+    static Material GetMaterial(string name)
+    {
+        string path = root + "/Materiais/" + name + ".mat";
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (material != null) return material;
+
+        bool glows = name.EndsWith("_luz");
+        string key = glows ? name.Substring(0, name.Length - 4) : name;
+        string hex = Palette.TryGetValue(key, out string found) ? found : key;   // nomes como "3A2114" já são a cor
+        if (!ColorUtility.TryParseHtmlString("#" + hex, out Color color)) color = Color.gray;
+
+        material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        material.SetFloat("_Smoothness", 0.3f);
+        material.SetFloat("_Metallic", 0f);
+        material.SetColor("_BaseColor", glows ? Color.Lerp(Color.black, color, 0.25f) : color);
+        if (glows)
+        {
+            float strength = Glow.TryGetValue(name, out float value) ? value : 0.8f;
+            material.EnableKeyword("_EMISSION");
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            material.SetColor("_EmissionColor", color.linear * strength);
+        }
+        if (Alpha.TryGetValue(name, out float alpha))
+        {
+            color.a = alpha;
+            material.SetColor("_BaseColor", color);
+            material.SetFloat("_Smoothness", 0.85f);
+            material.SetFloat("_Surface", 1f);                    // transparente
+            BaseShaderGUI.SetupMaterialBlendMode(material);
+            material.SetShaderPassEnabled("ShadowCaster", false);  // vidro não faz sombra
+        }
+        AssetDatabase.CreateAsset(material, path);
+        return material;
+    }
+
+    // ------------------------------------------------------------------ prefabs
+
+    static void MakeBreakable(Item item)
+    {
+        GameObject broken = MakeBroken(item.Name);
+        GameObject whole = SpawnModel(item.Name, GameLayers.Breakable);
+
+        foreach (Bounds bounds in item.Boxes ?? new[] { LocalBounds(whole) })
+        {
+            BoxCollider box = whole.AddComponent<BoxCollider>();
+            box.center = bounds.center;
+            box.size = bounds.size;
+        }
+
+        Breakable breakable = whole.AddComponent<Breakable>();
+        Set(breakable, "toughness", item.Toughness);
+        Set(breakable, "price", item.Price);
+        Set(breakable, "minTool", item.MinTool);
+        Set(breakable, "brokenPrefab", broken);
+        Set(breakable, "hitSounds", Sounds("golpe"));
+        Set(breakable, "breakSounds", Sounds(item.Sound));
+        SavePrefab(whole, item.Name);
+    }
+
+    // Peças "Caco_" caem com a física; peças "Fixo_" ficam onde estão
+    static GameObject MakeBroken(string name)
+    {
+        GameObject pieces = SpawnModel(name + "_quebrado", GameLayers.Debris);
+        foreach (MeshFilter filter in pieces.GetComponentsInChildren<MeshFilter>(true))
+        {
+            GameObject piece = filter.gameObject;
+            Mesh mesh = filter.sharedMesh;
+            Vector3 size = mesh.bounds.size;
+
+            // O casco convexo da física tem limite de 255 faces: peça detalhada ou fina demais usa caixa
+            if (mesh.vertexCount > 255 || Mathf.Min(size.x, size.y, size.z) < 0.012f)
+            {
+                BoxCollider box = piece.AddComponent<BoxCollider>();
+                box.center = mesh.bounds.center;
+                box.size = size;
+            }
+            else
+            {
+                MeshCollider hull = piece.AddComponent<MeshCollider>();
+                hull.sharedMesh = mesh;
+                hull.convex = true;
+            }
+
+            if (piece.name.StartsWith("Fixo_")) continue;
+
+            Rigidbody body = piece.AddComponent<Rigidbody>();
+            body.mass = Mathf.Clamp(size.x * size.y * size.z * 120f, 0.15f, 8f);
+            body.linearDamping = 0.1f;
+            body.angularDamping = 0.4f;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+        }
+        pieces.AddComponent<Debris>();
+        return SavePrefab(pieces, name + "_quebrado");
+    }
+
+    static GameObject SavePrefab(GameObject instance, string name)
+    {
+        GameObject prefab = PrefabUtility.SaveAsPrefabAsset(instance, root + "/Prefabs/" + name + ".prefab");
+        Object.DestroyImmediate(instance);
+        return prefab;
+    }
+
+    // Aqui a cópia continua ligada ao prefab: mudou o prefab, mudaram todas
+    static GameObject Place(string prefab, Transform parent, Vector3 position, float angle)
+    {
+        GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(root + "/Prefabs/" + prefab + ".prefab");
+        GameObject copy = (GameObject)PrefabUtility.InstantiatePrefab(asset, parent);
+        copy.transform.localPosition = position;
+        copy.transform.localRotation = Quaternion.Euler(0f, angle, 0f);
+        Record(copy.transform);
+        return copy;
+    }
+
+    // ------------------------------------------------------------------ salas
+    // Tudo em metros, visto de cima: X vai para a direita e Z para cima. O (0, 0, 0) é o meio do administrativo.
+    // Os modelos olham para o +Z deles, então 180 graus deixa o objeto virado para baixo (-Z).
+
+    static readonly string[] Rooms =
+    {
+        "administrativo", "corredor", "recepcao", "copa", "almoxarifado",
+        "servidor", "gerador", "cofre", "elevador", "exterior",
+    };
+
+    static LockedDoor BuildRooms()
+    {
+        Transform rooms = new GameObject("Salas").transform;
+        foreach (string room in Rooms) SpawnModel("Sala_" + room, rooms, Vector3.zero, 180f);
+        SpawnModel("Relogio", rooms, new Vector3(-5.45f, 2.25f, 4.5f), 180f);
+
+        // As duas folhas do elevador ficam fechadas até o chefe existir
+        SpawnModel("Elevador_folha", rooms, new Vector3(14.1f, 0f, -6.45f), -90f);
+        SpawnModel("Elevador_folha", rooms, new Vector3(14.1f, 0f, -5.75f), -90f);
+
+        BuildWalls(rooms);
+        BuildTool("Extintor", rooms, new Vector3(1.55f, 1.35f, 4.4f), 180f, Tool.Extinguisher);
+        BuildTool("Marreta", rooms, new Vector3(-4f, 1.25f, -14.42f), 0f, Tool.Sledgehammer);
+        return BuildStoreroomDoor(rooms);
+    }
+
+    // Paredes grossas e invisíveis: nenhum caco atravessa nem sai pela janela
+    static void BuildWalls(Transform rooms)
+    {
+        Transform walls = new GameObject("Colisores").transform;
+        walls.SetParent(rooms, false);
+        Block(walls, "Piso", -15f, 15f, -1f, 0f, -16f, 6f);
+        Block(walls, "Teto", -15f, 15f, 3f, 4f, -16f, 6f);
+        WallX(walls, "Norte", 4.5f, 5.5f, -15f, 15f);
+        WallX(walls, "Sul", -15.5f, -14.5f, -15f, 15f);
+        WallZ(walls, "Oeste", -15f, -14f, -15f, 5f);
+        WallZ(walls, "Leste", 14f, 15f, -15f, 5f);
+
+        WallX(walls, "Corredor, lado de cima", -4.7f, -4.5f, -14f, 14f, Gap(-10f), Gap(0f), Gap(10f));
+        WallX(walls, "Corredor, lado de baixo", -7.7f, -7.5f, -14f, 14f,
+              Gap(-10f), Gap(-4f), Gap(2.5f, 1.8f, 2.4f), Gap(10.5f, 1.8f, 2.4f));
+
+        WallZ(walls, "Servidor e administrativo", -6.3f, -6f, -4.5f, 4.5f);
+        WallZ(walls, "Administrativo e cofre", 6f, 6.3f, -4.5f, 4.5f);
+        WallZ(walls, "Gerador e almoxarifado", -6.1f, -5.9f, -14.5f, -7.7f);
+        WallZ(walls, "Almoxarifado e recepcao", -2.1f, -1.9f, -14.5f, -7.7f);
+        WallZ(walls, "Recepcao e copa", 6.9f, 7.1f, -14.5f, -7.7f);
+    }
+
+    // Vão de porta: centro, largura e altura
+    static Vector3 Gap(float center, float width = 1.4f, float height = 2.17f) => new Vector3(center, width, height);
+
+    // Parede que corre na direção do X, com vãos em ordem da esquerda para a direita
+    static void WallX(Transform parent, string name, float z0, float z1, float x0, float x1, params Vector3[] gaps)
+    {
+        float from = x0;
+        foreach (Vector3 gap in gaps)
+        {
+            float left = gap.x - gap.y / 2f, right = gap.x + gap.y / 2f;
+            Block(parent, name, from, left, 0f, 3f, z0, z1);
+            Block(parent, name, left, right, gap.z, 3f, z0, z1);   // pedaço em cima da porta
+            from = right;
+        }
+        Block(parent, name, from, x1, 0f, 3f, z0, z1);
+    }
+
+    static void WallZ(Transform parent, string name, float x0, float x1, float z0, float z1) =>
+        Block(parent, name, x0, x1, 0f, 3f, z0, z1);
+
+    static void Block(Transform parent, string name, float x0, float x1, float y0, float y1, float z0, float z1)
+    {
+        BoxCollider block = new GameObject(name).AddComponent<BoxCollider>();
+        block.transform.SetParent(parent, false);
+        block.transform.localPosition = new Vector3((x0 + x1) / 2f, (y0 + y1) / 2f, (z0 + z1) / 2f);
+        block.size = new Vector3(x1 - x0, y1 - y0, z1 - z0);
+    }
+
+    // Ferramenta presa na parede: o jogador pega ao chegar perto
+    static void BuildTool(string model, Transform parent, Vector3 position, float angle, Tool tool)
+    {
+        GameObject copy = SpawnModel(model, parent, position, angle);
+        AddTrigger(copy, new Vector3(0f, -0.3f, 0.6f), new Vector3(1.2f, 2f, 1.5f));
+        Pickup pickup = copy.AddComponent<Pickup>();
+        Set(pickup, "tool", tool);
+        Set(pickup, "sound", Sound("pegar"));
+    }
+
+    static void AddTrigger(GameObject target, Vector3 center, Vector3 size)
+    {
+        BoxCollider area = target.AddComponent<BoxCollider>();
+        area.isTrigger = true;
+        area.center = center;
+        area.size = size;
+    }
+
+    static LockedDoor BuildStoreroomDoor(Transform rooms)
+    {
+        GameObject door = new GameObject("Porta do almoxarifado");
+        Put(door.transform, rooms, new Vector3(-4f, 0f, -7.6f), Quaternion.identity);
+        AddTrigger(door, new Vector3(0f, 1f, 0.7f), new Vector3(1.6f, 2f, 1.6f));
+
+        LockedDoor locked = door.AddComponent<LockedDoor>();
+        Set(locked, "leftLeaf", BuildLeaf(door.transform, -0.695f, 180f));
+        Set(locked, "rightLeaf", BuildLeaf(door.transform, 0.695f, 0f));
+        Set(locked, "lockedSound", Sound("porta_trancada"));
+        Set(locked, "openSound", Sound("porta_abre"));
+        return locked;
+    }
+
+    static Transform BuildLeaf(Transform door, float x, float angle)
+    {
+        GameObject leaf = SpawnModel("Porta_folha", door, new Vector3(x, 0f, 0f), angle);
+        Bounds bounds = LocalBounds(leaf);
+        BoxCollider box = leaf.AddComponent<BoxCollider>();
+        box.center = bounds.center;
+        box.size = new Vector3(bounds.size.x, bounds.size.y, 0.06f);
+        return leaf.transform;
+    }
+
+    // A chave fica escondida até a terceira mesa quebrar
+    static void BuildKey(GameManager game, GameHud hud, LockedDoor door, Transform furniture)
+    {
+        GameObject key = new GameObject("Chave do almoxarifado");
+        AddTrigger(key, Vector3.zero, new Vector3(1.4f, 2f, 1.4f));
+        SpawnModel("Chave", key.transform, new Vector3(0f, -0.3f, 0f), 0f).transform.localScale = Vector3.one * 2.6f;
+        KeyPickup pickup = key.AddComponent<KeyPickup>();
+        Set(pickup, "door", door);
+        Set(pickup, "hud", hud);
+        Set(pickup, "sound", Sound("chave"));
+        key.SetActive(false);
+        Set(door, "hud", hud);
+
+        KeyDrop drop = game.gameObject.AddComponent<KeyDrop>();
+        Set(drop, "game", game);
+        Set(drop, "hud", hud);
+        Set(drop, "key", key);
+        Set(drop, "desks", furniture.GetComponentsInChildren<Breakable>()
+                                    .Where(item => item.name == "Mesa" || item.name == "Escrivaninha").ToArray());
+    }
+
+    // ------------------------------------------------------------------ móveis
+
+    static Transform BuildFurniture(out Breakable[] vitals)
+    {
+        Transform furniture = new GameObject("Moveis").transform;
+        FurnishOffice(Group(furniture, "Administrativo"));
+        FurnishReception(Group(furniture, "Recepcao"));
+        FurnishKitchen(Group(furniture, "Copa"));
+        FurnishHallway(Group(furniture, "Corredor"));
+        FurnishStoreroom(Group(furniture, "Almoxarifado"));
+        vitals = FurnishVitalRooms(Group(furniture, "Pontos vitais"));
+        return furniture;
+    }
+
+    static Transform Group(Transform parent, string name) => Station(parent, name, Vector3.zero, 0f);
+
+    static void FurnishOffice(Transform room)
+    {
+        // Quatro mesas no meio
+        Vector3[] desks =
+        {
+            new Vector3(-2f, 0f, 1.5f), new Vector3(2f, 0f, 1.5f),
+            new Vector3(-2f, 0f, -1.1f), new Vector3(2f, 0f, -1.1f),
+        };
+        float[] chairs = { -0.25f, -0.35f, -0.05f, -0.55f };
+        for (int i = 0; i < desks.Length; i++)
+        {
+            float turn = i % 2 == 0 ? 1f : -1f;
+            Transform station = Station(room, "Mesa " + (i + 1), desks[i], 0f);
+            GameObject desk = Place("Mesa", station, Vector3.zero, 180f);
+            GameObject computer = Place("Computador", station, new Vector3(-0.3f, 0.75f, 0.05f), 180f - 3f * turn);
+            GameObject phone = Place("Telefone", station, new Vector3(0.5f, 0.75f, 0.05f), 197f);
+            Place("Cadeira", station, new Vector3(chairs[i], 0f, -0.85f), -20f * turn);
+
+            GameObject mug = Loose("Caneca", station, new Vector3(0.28f, 0.755f, -0.28f), 180f + 70f * i);
+            GameObject papers = i % 3 == 0 ? Loose("Papeis", station, new Vector3(-0.63f, 0.755f, -0.12f), 163f) : null;
+            OnTop(desk, new[] { computer, phone }, new[] { mug, papers });
+        }
+
+        // Duas escrivaninhas, uma em cada lateral
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Transform station = Station(room, side < 0 ? "Escrivaninha 1" : "Escrivaninha 2",
+                                        new Vector3(5.6f * side, 0f, 0.2f), 90f * side);
+            GameObject desk = Place("Escrivaninha", station, Vector3.zero, 180f);
+            GameObject phone = Place("Telefone", station, new Vector3(0.35f, 0.76f, 0.05f), 191f);
+            Place("Cadeira", station, new Vector3(0f, 0f, -0.85f), 23f * side);
+
+            GameObject papers = Loose("Papeis", station, new Vector3(-0.4f, 0.765f, -0.05f), 190f);
+            OnTop(desk, new[] { phone }, new[] { papers });
+        }
+
+        Place("Tv", room, new Vector3(0f, 1.85f, 4.5f), 180f);
+        Place("Planta", room, new Vector3(-5.4f, 0f, 3.9f), 180f);
+        Place("Planta", room, new Vector3(5.45f, 0f, 3.95f), 123f);
+        Place("Lixeira", room, new Vector3(-0.35f, 0f, 4.2f), 0f);
+        Place("Porta_madeira", room, new Vector3(0f, 0f, -4.6f), 180f);
+    }
+
+    static void FurnishReception(Transform room)
+    {
+        // Balcão com o computador virado para quem atende
+        Transform station = Station(room, "Balcao", new Vector3(-0.22f, 0f, -9.4f), 0f);
+        GameObject counter = Place("Balcao", station, Vector3.zero, 180f);
+        GameObject computer = Place("Computador", station, new Vector3(-0.5f, 0.76f, 0.12f), 0f);
+        GameObject phone = Place("Telefone", station, new Vector3(0.35f, 0.76f, 0.14f), -14f);
+        GameObject mug = Loose("Caneca", station, new Vector3(0.75f, 0.765f, 0.1f), 40f);
+        OnTop(counter, new[] { computer, phone }, new[] { mug });
+        Place("Cadeira", station, new Vector3(-0.3f, 0f, 0.98f), 170f);
+
+        // Espera
+        Place("Sofa", room, new Vector3(6.42f, 0f, -11f), -90f);
+        Place("Sofa", room, new Vector3(4.9f, 0f, -13.2f), 0f);
+        Transform waiting = Station(room, "Mesa de centro", new Vector3(4.7f, 0f, -11.3f), 90f);
+        GameObject table = Place("Mesa_centro", waiting, Vector3.zero, 180f);
+        GameObject magazines = Loose("Papeis", waiting, new Vector3(0.15f, 0.42f, 0f), 160f);
+        OnTop(table, new GameObject[0], new[] { magazines });
+
+        Place("Tv", room, new Vector3(5.2f, 1.85f, -7.7f), 180f);
+        Place("Bebedouro", room, new Vector3(3.95f, 0f, -7.95f), 180f);
+        Place("Planta", room, new Vector3(6.4f, 0f, -8.25f), 180f);
+        Place("Planta", room, new Vector3(-1.35f, 0f, -13.95f), 60f);
+        Place("Lixeira", room, new Vector3(1.35f, 0f, -14.15f), 0f);
+    }
+
+    static void FurnishKitchen(Transform room)
+    {
+        Transform station = Station(room, "Bancada", new Vector3(9.45f, 0f, -14.17f), 180f);
+        GameObject counter = Place("Bancada", station, Vector3.zero, 180f);
+        GameObject microwave = Place("Microondas", station, new Vector3(-0.78f, 0.91f, 0f), 184f);
+        GameObject coffee = Place("Cafeteira", station, new Vector3(0.75f, 0.91f, 0f), 174f);
+        GameObject mug = Loose("Caneca", station, new Vector3(0.35f, 0.915f, -0.12f), 150f);
+        OnTop(counter, new[] { microwave, coffee }, new[] { mug });
+
+        Place("Prateleira", room, new Vector3(9.45f, 1.78f, -14.5f), 0f);
+        Place("Geladeira", room, new Vector3(11.4f, 0f, -14.12f), 0f);
+        Place("Lixeira", room, new Vector3(12.15f, 0f, -14.2f), 0f);
+        Place("Bebedouro", room, new Vector3(13.72f, 0f, -8.35f), -90f);
+        Place("Planta", room, new Vector3(13.45f, 0f, -13.95f), -40f);
+        Place("Quadro", room, new Vector3(7.1f, 1.7f, -11f), 90f);
+
+        DiningTable(room, "Mesa da copa 1", new Vector3(9.1f, 0f, -10.4f), 20f);
+        DiningTable(room, "Mesa da copa 2", new Vector3(12f, 0f, -11.3f), 65f);
+    }
+
+    // Mesa redonda com três cadeiras em volta
+    static void DiningTable(Transform room, string name, Vector3 position, float angle)
+    {
+        Transform station = Station(room, name, position, angle);
+        GameObject table = Place("Mesa_copa", station, Vector3.zero, 0f);
+        GameObject mug = Loose("Caneca", station, new Vector3(0.2f, 0.755f, 0.12f), 80f);
+        OnTop(table, new GameObject[0], new[] { mug });
+        for (int i = 0; i < 3; i++)
+        {
+            Quaternion turn = Quaternion.Euler(0f, 120f * i, 0f);
+            Place("Cadeira_copa", station, turn * new Vector3(0f, 0f, 0.82f), 120f * i + 180f + 9f * (i - 1));
+        }
+    }
+
+    static void FurnishHallway(Transform room)
+    {
+        Place("Quadro", room, new Vector3(2.5f, 1.65f, -4.7f), 180f);   // o primeiro que se vê da recepção
+        Place("Quadro", room, new Vector3(-7f, 1.65f, -7.5f), 0f);
+        Place("Quadro", room, new Vector3(6.4f, 1.65f, -7.5f), 0f);
+        Place("Planta", room, new Vector3(-13.5f, 0f, -5.15f), 40f);
+        Place("Planta", room, new Vector3(13.45f, 0f, -7.1f), 0f);
+        Place("Bebedouro", room, new Vector3(5.2f, 0f, -4.95f), 180f);
+        Place("Lixeira", room, new Vector3(5.65f, 0f, -4.92f), 0f);
+    }
+
+    static void FurnishStoreroom(Transform room)
+    {
+        Place("Estante", room, new Vector3(-5.65f, 0f, -9.45f), 90f);
+        Place("Estante", room, new Vector3(-5.65f, 0f, -10.8f), 90f);
+        Place("Estante", room, new Vector3(-2.35f, 0f, -9.95f), -90f);
+        Place("Estante", room, new Vector3(-2.35f, 0f, -11.3f), -90f);
+
+        GameObject below = Place("Caixa_papelao", room, new Vector3(-5.5f, 0f, -13.4f), 80f);
+        GameObject above = Place("Caixa_papelao", room, new Vector3(-5.48f, 0.353f, -13.42f), 62f);
+        OnTop(below, new[] { above }, new GameObject[0]);
+        Place("Caixa_papelao", room, new Vector3(-5.45f, 0f, -12.75f), 105f);
+        Place("Caixa_papelao", room, new Vector3(-2.5f, 0f, -13.9f), -30f);
+    }
+
+    static Breakable[] FurnishVitalRooms(Transform room)
+    {
+        Place("Porta_vidro", room, new Vector3(-10f, 0f, -4.6f), 180f);
+        GameObject server = Place("Servidor", room, new Vector3(-10.15f, 0f, 2f), 180f);
+        for (int i = 0; i < 3; i++)
+        {
+            Place("Rack", room, new Vector3(-13.55f, 0f, -2.6f + 1.1f * i), 90f);
+            Place("Rack", room, new Vector3(-6.75f, 0f, -2.6f + 1.1f * i), -90f);
+        }
+
+        Place("Grade", room, new Vector3(-10f, 0f, -7.6f), 0f);
+        GameObject generator = Place("Gerador", room, new Vector3(-10.05f, 0f, -11.6f), 0f);
+        Place("Tambor", room, new Vector3(-6.6f, 0f, -13.95f), 20f);
+        Place("Tambor", room, new Vector3(-7.3f, 0f, -14f), -35f);
+        Place("Tambor", room, new Vector3(-6.65f, 0f, -13.25f), -60f);
+
+        Place("Porta_aco", room, new Vector3(10f, 0f, -4.6f), 180f);
+        GameObject safe = Place("Cofre", room, new Vector3(10f, 0f, 2.4f), 180f);
+        Place("Quadro", room, new Vector3(6.3f, 1.9f, 1f), 90f);
+        Place("Quadro", room, new Vector3(14f, 1.9f, 1f), -90f);
+
+        return new[] { server, generator, safe }.Select(o => o.GetComponent<Breakable>()).ToArray();
+    }
+
+    static Transform Station(Transform parent, string name, Vector3 position, float angle)
+    {
+        Transform station = new GameObject(name).transform;
+        Put(station, parent, position, Quaternion.Euler(0f, angle, 0f));
+        return station;
+    }
+
+    // Enfeite parado que só cai quando a mesa quebra
+    static GameObject Loose(string model, Transform parent, Vector3 position, float angle)
+    {
+        GameObject copy = SpawnModel(model, parent, position, angle, GameLayers.Debris);
+        Bounds bounds = LocalBounds(copy);
+        BoxCollider box = copy.AddComponent<BoxCollider>();
+        box.center = bounds.center;
+        box.size = bounds.size;
+        Rigidbody body = copy.AddComponent<Rigidbody>();
+        body.mass = 0.3f;
+        body.isKinematic = true;
+        return copy;
+    }
+
+    static void OnTop(GameObject desk, GameObject[] breakables, GameObject[] loose)
+    {
+        Breakable breakable = desk.GetComponent<Breakable>();
+        Set(breakable, "itemsOnTop", breakables.Select(o => o.GetComponent<Breakable>()).ToArray());
+        Set(breakable, "looseItems", loose.Where(o => o != null).Select(o => o.GetComponent<Rigidbody>()).ToArray());
+    }
+
+    // ------------------------------------------------------------------ luz
+
+    static readonly Vector3[] Lamps =
+    {
+        new Vector3(-3f, 2.25f, -1.6f), new Vector3(3f, 2.25f, -1.6f), new Vector3(-3f, 2.25f, 2f), new Vector3(3f, 2.25f, 2f),   // administrativo
+        new Vector3(-12f, 2.25f, -6.1f), new Vector3(-7f, 2.25f, -6.1f), new Vector3(-2f, 2.25f, -6.1f),                          // corredor
+        new Vector3(3f, 2.25f, -6.1f), new Vector3(8f, 2.25f, -6.1f), new Vector3(12.4f, 2.25f, -6.1f),
+        new Vector3(2.5f, 2.25f, -12.6f), new Vector3(2.5f, 2.25f, -9.6f), new Vector3(5.4f, 2.25f, -11.1f), new Vector3(-0.2f, 1.6f, -9.35f),   // recepção
+        new Vector3(9f, 2.25f, -11.1f), new Vector3(12.2f, 2.25f, -11.1f),     // copa
+        new Vector3(-4f, 2.25f, -9.6f), new Vector3(-4f, 2.25f, -12.6f),       // almoxarifado
+        new Vector3(-12.3f, 2.25f, 0.4f), new Vector3(-8f, 2.25f, 0.4f),       // servidor
+        new Vector3(-12f, 2.25f, -11.3f), new Vector3(-8.2f, 2.25f, -11.3f),   // gerador
+        new Vector3(8.3f, 2.25f, 0.2f), new Vector3(11.8f, 2.25f, 0.2f),       // cofre
+    };
+
+    // No modo Forward comum cada objeto recebe poucas luzes; o Forward+ não tem esse limite
+    static void UseManyLights()
+    {
+        if (!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipeline)) return;
+        foreach (ScriptableRendererData data in pipeline.rendererDataList)
+        {
+            if (!(data is UniversalRendererData renderer) || renderer.renderingMode != RenderingMode.Forward) continue;
+            renderer.renderingMode = RenderingMode.ForwardPlus;
+            EditorUtility.SetDirty(renderer);
+        }
+    }
+
+    static void BuildLights()
+    {
+        Transform lights = new GameObject("Luzes").transform;
+
+        // Sol entrando pelas janelas
+        Light sun = new GameObject("Sol").AddComponent<Light>();
+        sun.type = LightType.Directional;
+        sun.color = Hex("FFE0B0");
+        sun.intensity = 2.4f;
+        sun.shadows = LightShadows.Soft;
+        Put(sun.transform, lights, new Vector3(0f, 4f, 6f), Quaternion.LookRotation(new Vector3(-0.5f, -1.15f, -1.35f)));
+
+        // Uma luz embaixo de cada luminária do teto
+        foreach (Vector3 lamp in Lamps)
+        {
+            Light light = new GameObject("Luminaria").AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = Hex("FFE6C4");
+            light.intensity = 1.6f;
+            light.range = 7f;
+            Put(light.transform, lights, lamp, Quaternion.identity);
+        }
+        UseManyLights();
+
+        // Luz de base, para nenhuma sombra ficar preta
+        RenderSettings.skybox = null;
+        RenderSettings.sun = sun;
+        RenderSettings.ambientMode = AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = Hex("C4CCD2");
+        RenderSettings.ambientEquatorColor = Hex("C2B7A4");
+        RenderSettings.ambientGroundColor = Hex("B0A698");
+
+        Volume volume = new GameObject("Visual").AddComponent<Volume>();
+        volume.transform.SetParent(lights, false);
+        volume.isGlobal = true;
+        volume.priority = 1f;
+        volume.sharedProfile = GetVisualProfile();
+    }
+
+    static VolumeProfile GetVisualProfile()
+    {
+        string path = root + "/Ajustes/Visual.asset";
+        VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+        if (profile != null) return profile;
+
+        profile = VolumeProfileFactory.CreateVolumeProfileAtPath(path);
+
+        Tonemapping tonemapping = VolumeProfileFactory.CreateVolumeComponent<Tonemapping>(profile, false, false);
+        tonemapping.mode.Override(TonemappingMode.Neutral);
+
+        Bloom bloom = VolumeProfileFactory.CreateVolumeComponent<Bloom>(profile, false, false);
+        bloom.threshold.Override(1.1f);
+        bloom.intensity.Override(0.35f);
+
+        ColorAdjustments colors = VolumeProfileFactory.CreateVolumeComponent<ColorAdjustments>(profile, false, false);
+        colors.postExposure.Override(0.25f);
+        colors.contrast.Override(6f);
+        colors.saturation.Override(8f);
+
+        Vignette vignette = VolumeProfileFactory.CreateVolumeComponent<Vignette>(profile, false, false);
+        vignette.intensity.Override(0.22f);
+
+        foreach (VolumeComponent part in profile.components) EditorUtility.SetDirty(part);
+        EditorUtility.SetDirty(profile);
+        return profile;
+    }
+
+    // ------------------------------------------------------------------ jogador
+
+    static PlayerAttack BuildPlayer()
+    {
+        GameObject player = new GameObject("Jogador");
+        player.transform.position = new Vector3(2.5f, 0f, -13.4f);   // na recepção, de costas para a rua
+        CharacterController body = player.AddComponent<CharacterController>();
+        body.height = 1.8f;
+        body.radius = 0.4f;
+        body.center = new Vector3(0f, 0.9f, 0f);
+        body.minMoveDistance = 0f;
+
+        GameObject eyes = new GameObject("Camera");
+        eyes.tag = "MainCamera";
+        Put(eyes.transform, player.transform, new Vector3(0f, 1.65f, 0f), Quaternion.identity);
+        eyes.AddComponent<AudioListener>();
+        CameraShake shake = eyes.AddComponent<CameraShake>();
+        Camera view = eyes.AddComponent<Camera>();
+        view.fieldOfView = 60f;
+        view.nearClipPlane = 0.05f;
+        view.farClipPlane = 150f;
+        view.clearFlags = CameraClearFlags.SolidColor;
+        view.backgroundColor = Hex("CFE8F7");   // céu que aparece nas janelas
+        UniversalAdditionalCameraData extra = view.GetUniversalAdditionalCameraData();
+        extra.renderPostProcessing = true;
+        extra.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+
+        PlayerController controller = player.AddComponent<PlayerController>();
+        Set(controller, "cam", eyes.transform);
+
+        PlayerAttack attack = player.AddComponent<PlayerAttack>();
+        Set(attack, "cam", eyes.transform);
+        Set(attack, "shake", shake);
+        Set(attack, "swingSounds", Sounds("vento"));
+        Set(attack, "noEffectSound", Sound("sem_efeito"));
+
+        Transform hands = new GameObject("Maos").transform;
+        hands.SetParent(eyes.transform, false);
+        HandsView handsView = hands.gameObject.AddComponent<HandsView>();
+        Set(handsView, "attack", attack);
+        Set(handsView, "body", body);
+        Set(handsView, "rightHand", Hand("Punho_direito", hands, new Vector3(0.16f, -0.17f, 0.45f), new Vector3(-26f, -13f, -9f)));
+        Set(handsView, "leftHand", Hand("Punho_esquerdo", hands, new Vector3(-0.16f, -0.18f, 0.43f), new Vector3(-26f, 13f, 9f)));
+
+        // As ferramentas começam escondidas; o HandsView mostra quando o jogador pega
+        Transform extinguisher = Hand("Extintor_na_mao", hands, new Vector3(0.16f, -0.2f, 0.62f), new Vector3(-7f, 9f, 0f));
+        Transform sledgehammer = Hand("Marreta_na_mao", hands, new Vector3(0.17f, -0.2f, 0.5f), new Vector3(35f, 0f, -16f));
+        extinguisher.gameObject.SetActive(false);
+        sledgehammer.gameObject.SetActive(false);
+        Set(handsView, "extinguisher", extinguisher);
+        Set(handsView, "sledgehammer", sledgehammer);
+
+        SetLayer(player, GameLayers.Player);
+        return attack;
+    }
+
+    static Transform Hand(string model, Transform parent, Vector3 position, Vector3 angles)
+    {
+        GameObject hand = SpawnModel(model);
+        Put(hand.transform, parent, position, Quaternion.Euler(angles));
+        foreach (Renderer renderer in hand.GetComponentsInChildren<Renderer>(true))
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+        return hand.transform;
+    }
+
+    // ------------------------------------------------------------------ tela
+
+    static GameHud BuildHud(GameManager game, PlayerAttack player, int objects)
+    {
+        GameObject screen = new GameObject("Tela", typeof(Canvas), typeof(CanvasScaler));
+        screen.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+        CanvasScaler scaler = screen.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+
+        Color cream = Hex("FFF6E0"), gold = Hex("F0BE3C");
+        Vector2 topLeft = new Vector2(0f, 1f), topRight = Vector2.one, middle = new Vector2(0.5f, 0.5f), bottom = new Vector2(0.5f, 0f);
+
+        RectTransform money = Panel(screen.transform, "Prejuizo", topLeft, new Vector2(36f, -36f), new Vector2(640f, 150f));
+        Text damage = Label(money, "Valor", "Prejuízo: R$ 0", 60, cream, TextAnchor.MiddleLeft, new Rect(30f, 60f, 580f, 80f));
+        damage.rectTransform.pivot = new Vector2(0f, 0.5f);   // cresce a partir da esquerda
+        damage.rectTransform.anchoredPosition = new Vector2(30f, 100f);
+        Text raise = Label(money, "Aumento", GameHud.Compare(0, 500), 34, gold, TextAnchor.MiddleLeft, new Rect(30f, 14f, 580f, 50f));
+
+        RectTransform goals = Panel(screen.transform, "Objetivo", topRight, new Vector2(-36f, -36f), new Vector2(470f, 132f));
+        Text vitals = Label(goals, "Vitais", "Pontos vitais: 0 de 3", 42, cream, TextAnchor.MiddleCenter, new Rect(0f, 58f, 470f, 64f));
+        Text remaining = Label(goals, "Inteiros", objects + " objetos inteiros", 30, gold, TextAnchor.MiddleCenter, new Rect(0f, 14f, 470f, 44f));
+
+        Image aim = new GameObject("Mira", typeof(RectTransform)).AddComponent<Image>();
+        aim.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+        aim.color = new Color(1f, 1f, 1f, 0.85f);
+        aim.raycastTarget = false;
+        Pin(aim.rectTransform, screen.transform, middle, Vector2.zero, new Vector2(14f, 14f));
+
+        RectTransform hint = Panel(screen.transform, "Dica", bottom, new Vector2(0f, 60f), new Vector2(1240f, 84f));
+        Label(hint, "Texto", "WASD anda   •   Mouse olha   •   Segure o botão esquerdo para bater   •   R recomeça", 32, cream,
+              TextAnchor.MiddleCenter, new Rect(0f, 0f, 1240f, 84f));
+
+        RectTransform message = Panel(screen.transform, "Aviso", bottom, new Vector2(0f, 168f), new Vector2(1160f, 88f));
+        Text messageText = Label(message, "Texto do aviso", "", 38, gold, TextAnchor.MiddleCenter, new Rect(0f, 0f, 1160f, 88f));
+        message.gameObject.SetActive(false);
+
+        RectTransform finished = Panel(screen.transform, "Final", middle, new Vector2(0f, 130f), new Vector2(1000f, 350f));
+        Label(finished, "Titulo", "EMPRESA DESTRUÍDA", 76, gold, TextAnchor.MiddleCenter, new Rect(0f, 222f, 1000f, 110f));
+        Text finishedText = Label(finished, "Resultado", "", 40, cream, TextAnchor.MiddleCenter, new Rect(0f, 92f, 1000f, 130f));
+        Label(finished, "Recomeco", "Aperte R para recomeçar ou continue quebrando", 32, cream, TextAnchor.MiddleCenter, new Rect(0f, 22f, 1000f, 56f));
+        finished.gameObject.SetActive(false);
+
+        GameHud hud = screen.AddComponent<GameHud>();
+        Set(hud, "game", game);
+        Set(hud, "player", player);
+        Set(hud, "damageText", damage);
+        Set(hud, "raiseText", raise);
+        Set(hud, "vitalsText", vitals);
+        Set(hud, "remainingText", remaining);
+        Set(hud, "hint", hint.gameObject);
+        Set(hud, "messageBox", message.gameObject);
+        Set(hud, "messageText", messageText);
+        Set(hud, "finished", finished.gameObject);
+        Set(hud, "finishedText", finishedText);
+        Set(hud, "finishedSound", Sound("sala_destruida"));
+        SetLayer(screen, 5);   // camada UI do Unity
+        return hud;
+    }
+
+    static RectTransform Panel(Transform parent, string name, Vector2 anchor, Vector2 position, Vector2 size)
+    {
+        Image panel = new GameObject(name, typeof(RectTransform)).AddComponent<Image>();
+        panel.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd");
+        panel.type = Image.Type.Sliced;
+        panel.pixelsPerUnitMultiplier = 0.35f;   // cantos mais redondos
+        panel.color = new Color(0.09f, 0.1f, 0.115f, 0.8f);
+        panel.raycastTarget = false;
+        Pin(panel.rectTransform, parent, anchor, position, size);
+        return panel.rectTransform;
+    }
+
+    static Text Label(RectTransform parent, string name, string text, int size, Color color, TextAnchor align, Rect area)
+    {
+        Font font = AssetDatabase.LoadAssetAtPath<Font>(root + "/Fontes/Baloo2_700Bold.ttf");
+        Text label = new GameObject(name, typeof(RectTransform)).AddComponent<Text>();
+        label.font = font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        label.text = text;
+        label.fontSize = size;
+        label.color = color;
+        label.alignment = align;
+        label.horizontalOverflow = HorizontalWrapMode.Overflow;
+        label.verticalOverflow = VerticalWrapMode.Overflow;
+        label.raycastTarget = false;
+        Pin(label.rectTransform, parent, Vector2.zero, area.position, area.size);
+        return label;
+    }
+
+    // Prende o elemento num canto da tela (ou do painel)
+    static void Pin(RectTransform rect, Transform parent, Vector2 anchor, Vector2 position, Vector2 size)
+    {
+        rect.SetParent(parent, false);
+        rect.anchorMin = rect.anchorMax = rect.pivot = anchor;
+        rect.sizeDelta = size;
+        rect.anchoredPosition = position;
+    }
+
+    // ------------------------------------------------------------------ utilidades
+
+    static void Put(Transform child, Transform parent, Vector3 position, Quaternion rotation)
+    {
+        child.SetParent(parent, false);
+        child.localPosition = position;
+        child.localRotation = rotation;
+    }
+
+    static void SetLayer(GameObject target, int layer)
+    {
+        foreach (Transform child in target.GetComponentsInChildren<Transform>(true)) child.gameObject.layer = layer;
+    }
+
+    // Caixa que envolve todas as malhas, nas medidas do próprio objeto
+    static Bounds LocalBounds(GameObject target)
+    {
+        Bounds total = new Bounds();
+        bool first = true;
+        foreach (MeshFilter filter in target.GetComponentsInChildren<MeshFilter>(true))
+        {
+            Bounds mesh = filter.sharedMesh.bounds;
+            for (int corner = 0; corner < 8; corner++)
+            {
+                Vector3 side = new Vector3((corner & 1) == 0 ? -1f : 1f, (corner & 2) == 0 ? -1f : 1f, (corner & 4) == 0 ? -1f : 1f);
+                Vector3 world = filter.transform.TransformPoint(mesh.center + Vector3.Scale(mesh.extents, side));
+                Vector3 local = target.transform.InverseTransformPoint(world);
+                if (first) total = new Bounds(local, Vector3.zero);
+                else total.Encapsulate(local);
+                first = false;
+            }
+        }
+        return total;
+    }
+
+    static AudioClip Sound(string name) => AssetDatabase.LoadAssetAtPath<AudioClip>(root + "/Sons/" + name + ".wav");
+
+    // golpe_1, golpe_2, golpe_3...
+    static AudioClip[] Sounds(string name)
+    {
+        List<AudioClip> clips = new List<AudioClip>();
+        for (AudioClip clip = Sound(name + "_1"); clip != null; clip = Sound(name + "_" + (clips.Count + 1))) clips.Add(clip);
+        return clips.ToArray();
+    }
+
+    static Color Hex(string hex) => ColorUtility.TryParseHtmlString("#" + hex, out Color color) ? color : Color.magenta;
+
+    // Preenche um campo [SerializeField], como se fosse no Inspector
+    static void Set(Component target, string field, object value)
+    {
+        SerializedObject data = new SerializedObject(target);
+        SerializedProperty property = data.FindProperty(field);
+        if (property == null)
+        {
+            Debug.LogError("O script " + target.GetType().Name + " não tem o campo " + field, target);
+            return;
+        }
+
+        switch (value)
+        {
+            case int number:
+                property.intValue = number;
+                break;
+            case Tool tool:
+                property.enumValueIndex = (int)tool;
+                break;
+            case Object[] list:
+                property.arraySize = list.Length;
+                for (int i = 0; i < list.Length; i++)
+                    property.GetArrayElementAtIndex(i).objectReferenceValue = list[i];
+                break;
+            case Object reference:
+                property.objectReferenceValue = reference;
+                break;
+        }
+        data.ApplyModifiedPropertiesWithoutUndo();
+        Record(target);
+    }
+
+    // Mudança feita numa cópia de prefab some ao salvar a cena se o Unity não for avisado
+    static void Record(Component target)
+    {
+        if (PrefabUtility.IsPartOfPrefabInstance(target)) PrefabUtility.RecordPrefabInstancePropertyModifications(target);
+    }
+}

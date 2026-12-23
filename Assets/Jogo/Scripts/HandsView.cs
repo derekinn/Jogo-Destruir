@@ -1,0 +1,92 @@
+using UnityEngine;
+
+// Mostra as mãos ou a ferramenta na frente da câmera e anima os golpes.
+public class HandsView : MonoBehaviour
+{
+    [SerializeField] PlayerAttack attack;
+    [SerializeField] CharacterController body;
+    [SerializeField] Transform rightHand, leftHand;
+    [SerializeField] Transform extinguisher, sledgehammer;
+
+    // Onde o punho direito chega no soco. O esquerdo usa o espelho disso.
+    static readonly Vector3 PunchPosition = new Vector3(0.035f, -0.065f, 0.72f);
+    static readonly Vector3 PunchAngles = new Vector3(-21f, -9f, -17f);
+
+    // A marreta gira a partir do ombro, senão os braços entram na frente da câmera
+    static readonly Vector3 Shoulder = new Vector3(0.15f, -0.55f, 0f);
+
+    Pose rightHome, leftHome, extinguisherHome, sledgehammerHome;
+    float swing = 1f;         // 0 = começo do golpe, 1 = parado
+    float duration = 0.35f;
+    bool useLeft;
+    float walk;
+
+    void Awake()
+    {
+        rightHome = LocalPose(rightHand);
+        leftHome = LocalPose(leftHand);
+        extinguisherHome = LocalPose(extinguisher);
+        sledgehammerHome = LocalPose(sledgehammer);
+    }
+
+    void OnEnable()
+    {
+        attack.Swung += OnSwung;
+        attack.ToolChanged += Show;
+        Show(attack.Current);
+    }
+
+    void OnDisable()
+    {
+        attack.Swung -= OnSwung;
+        attack.ToolChanged -= Show;
+    }
+
+    void Show(Tool tool)
+    {
+        rightHand.gameObject.SetActive(tool == Tool.Hands);
+        leftHand.gameObject.SetActive(tool == Tool.Hands);
+        extinguisher.gameObject.SetActive(tool == Tool.Extinguisher);
+        sledgehammer.gameObject.SetActive(tool == Tool.Sledgehammer);
+        swing = 1f;
+    }
+
+    void OnSwung(Tool tool)
+    {
+        swing = 0f;
+        duration = tool == Tool.Hands ? 0.35f : tool == Tool.Extinguisher ? 0.5f : 0.65f;
+        useLeft = !useLeft;
+    }
+
+    void Update()
+    {
+        swing = Mathf.MoveTowards(swing, 1f, Time.deltaTime / duration);
+        float hit = Mathf.Sin(Mathf.Sqrt(swing) * Mathf.PI);   // vai rápido e volta devagar
+
+        Punch(rightHand, rightHome, useLeft ? 0f : hit, 1f);
+        Punch(leftHand, leftHome, useLeft ? hit : 0f, -1f);
+
+        extinguisher.localPosition = extinguisherHome.position + new Vector3(-0.08f, 0.09f, 0.3f) * hit;
+        extinguisher.localRotation = extinguisherHome.rotation * Quaternion.Euler(-8f * hit, 0f, 0f);
+
+        Quaternion chop = Quaternion.Euler(36f * hit, -10f * hit, 0f);
+        sledgehammer.localPosition = Shoulder + chop * (sledgehammerHome.position - Shoulder) + new Vector3(0f, 0.12f, 0.1f) * hit;
+        sledgehammer.localRotation = chop * sledgehammerHome.rotation;
+
+        // Balanço ao andar e uma respirada quando parado
+        float speed = new Vector2(body.velocity.x, body.velocity.z).magnitude;
+        walk += Time.deltaTime * (1.8f + 2.2f * speed);
+        float size = 0.004f + 0.0028f * speed;
+        transform.localPosition = new Vector3(Mathf.Cos(walk * 0.5f) * size, Mathf.Sin(walk) * size, 0f);
+    }
+
+    static void Punch(Transform hand, Pose home, float amount, float side)
+    {
+        Vector3 position = new Vector3(PunchPosition.x * side, PunchPosition.y, PunchPosition.z);
+        Quaternion rotation = Quaternion.Euler(PunchAngles.x, PunchAngles.y * side, PunchAngles.z * side);
+        hand.localPosition = Vector3.LerpUnclamped(home.position, position, amount);
+        hand.localRotation = Quaternion.SlerpUnclamped(home.rotation, rotation, amount);
+    }
+
+    static Pose LocalPose(Transform t) => new Pose(t.localPosition, t.localRotation);
+}

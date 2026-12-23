@@ -1,0 +1,10 @@
+# Texto com fim de linha automático; o resto é binário
+* text=auto
+*.cs text diff=csharp
+*.fbx binary
+*.wav binary
+*.ttf binary
+*.png binary
+
+# Git LFS: só para arquivos com mais de 50 MB. Hoje não há nenhum.
+# Quando aparecer um, rode: git lfs track "caminho/do/arquivo"

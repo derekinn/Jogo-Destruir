@@ -1,0 +1,50 @@
+# Pastas que o Unity recria sozinho
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# Os .meta dos assets precisam ir para o repositório
+!/[Aa]ssets/**/*.meta
+
+# Visual Studio, Rider e VS Code
+.vs/
+.idea/
+.vscode/
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Relatórios de erro e pacotes gerados
+sysinfo.txt
+crashlytics-build.properties
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# Sobras do sistema
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Nunca envie senhas nem chaves
+.env
+*.pem
+*.keystore
+*.jks
