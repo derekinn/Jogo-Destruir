@@ -149,6 +149,7 @@ public static class GameAssembler
             Set(game, "breakablesRoot", furniture);
             Set(game, "vitalPoints", vitals);
             GameHud hud = BuildHud(game, player, furniture.GetComponentsInChildren<Breakable>().Length);
+            BuildMap(hud.transform, player, furniture, vitals);
             BuildKey(game, hud, storeroom, furniture);
 
             EditorSceneManager.SaveScene(scene, scenePath);
@@ -185,10 +186,11 @@ public static class GameAssembler
             needed.Add(item.Name + "_quebrado");
         }
 
-        List<string> missing = needed.Where(name => LoadModel(name) == null).ToList();
+        List<string> missing = needed.Where(name => LoadModel(name) == null).Select(name => "Modelos/" + name).ToList();
+        missing.AddRange(MapPictures.Where(name => LoadPicture(name) == null).Select(name => "Imagens/" + name));
         return missing.Count == 0 ||
-               Refuse("Faltam modelos em " + root + "/Modelos:\n" + string.Join(", ", missing) +
-                      "\n\nExtraia o zip inteiro dentro da pasta Assets e tente de novo.");
+               Refuse("Faltam arquivos na pasta " + root + ":\n" + string.Join(", ", missing) +
+                      "\n\nBaixe a pasta Jogo inteira de novo e tente outra vez.");
     }
 
     static bool Refuse(string message)
@@ -889,13 +891,13 @@ public static class GameAssembler
         scaler.matchWidthOrHeight = 0.5f;
 
         Color cream = Hex("FFF6E0"), gold = Hex("F0BE3C");
-        Vector2 topLeft = new Vector2(0f, 1f), topRight = Vector2.one, middle = new Vector2(0.5f, 0.5f), bottom = new Vector2(0.5f, 0f);
+        Vector2 top = new Vector2(0.5f, 1f), topRight = Vector2.one, middle = new Vector2(0.5f, 0.5f), bottom = new Vector2(0.5f, 0f);
 
-        RectTransform money = Panel(screen.transform, "Prejuizo", topLeft, new Vector2(36f, -36f), new Vector2(640f, 150f));
-        Text damage = Label(money, "Valor", "Prejuízo: R$ 0", 60, cream, TextAnchor.MiddleLeft, new Rect(30f, 60f, 580f, 80f));
-        damage.rectTransform.pivot = new Vector2(0f, 0.5f);   // cresce a partir da esquerda
-        damage.rectTransform.anchoredPosition = new Vector2(30f, 100f);
-        Text raise = Label(money, "Aumento", GameHud.Compare(0, 500), 34, gold, TextAnchor.MiddleLeft, new Rect(30f, 14f, 580f, 50f));
+        RectTransform money = Panel(screen.transform, "Prejuizo", top, new Vector2(0f, -36f), new Vector2(640f, 150f));
+        Text damage = Label(money, "Valor", "Prejuízo: R$ 0", 60, cream, TextAnchor.MiddleCenter, new Rect(0f, 60f, 640f, 80f));
+        damage.rectTransform.pivot = middle;   // cresce a partir do meio
+        damage.rectTransform.anchoredPosition = new Vector2(320f, 100f);
+        Text raise = Label(money, "Aumento", GameHud.Compare(0, 500), 34, gold, TextAnchor.MiddleCenter, new Rect(0f, 14f, 640f, 50f));
 
         RectTransform goals = Panel(screen.transform, "Objetivo", topRight, new Vector2(-36f, -36f), new Vector2(470f, 132f));
         Text vitals = Label(goals, "Vitais", "Pontos vitais: 0 de 3", 42, cream, TextAnchor.MiddleCenter, new Rect(0f, 58f, 470f, 64f));
@@ -938,13 +940,83 @@ public static class GameAssembler
         return hud;
     }
 
+    // A imagem do andar tem 25 pixels por metro e aparece na metade do tamanho, para continuar nítida em telas grandes
+    static readonly string[] MapPictures =
+        { "Mapa_andar", "Mapa_cone", "Mapa_seta", "Mapa_servidor", "Mapa_gerador", "Mapa_cofre", "Mapa_destruido" };
+
+    // Mapa no canto de cima, à esquerda. Durante o jogo, o Minimap gira e põe cada coisa no lugar.
+    static void BuildMap(Transform screen, PlayerAttack player, Transform furniture, Breakable[] vitals)
+    {
+        GameObject corner = new GameObject("Mapa", typeof(RectTransform), typeof(RectMask2D));
+        Pin((RectTransform)corner.transform, screen, new Vector2(0f, 1f), new Vector2(12f, -12f), new Vector2(480f, 480f));
+        corner.GetComponent<RectMask2D>().softness = new Vector2Int(24, 24);   // com zoom, o mapa some aos poucos na borda
+
+        RawImage floor = Picture(corner.transform, "Mapa_andar", 512f, 256f);
+
+        // Modelo da marca dos móveis: o Minimap faz uma cópia para cada coisa que quebra
+        Image mark = new GameObject("Marca", typeof(RectTransform)).AddComponent<Image>();
+        mark.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd");
+        mark.type = Image.Type.Sliced;
+        mark.color = new Color(1f, 0.96f, 0.88f, 0.3f);
+        mark.raycastTarget = false;
+        Pin(mark.rectTransform, floor.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(10f, 10f));
+        mark.gameObject.SetActive(false);
+
+        // A ordem aqui é a ordem do desenho: cone embaixo dos ícones e seta por cima de tudo
+        RawImage cone = Picture(corner.transform, "Mapa_cone", 256f, 256f);
+        RawImage[] icons =
+        {
+            Picture(corner.transform, "Mapa_servidor", 32f, 32f),
+            Picture(corner.transform, "Mapa_gerador", 32f, 32f),
+            Picture(corner.transform, "Mapa_cofre", 32f, 32f),
+        };
+        RawImage arrow = Picture(corner.transform, "Mapa_seta", 32f, 32f);
+
+        Minimap minimap = corner.AddComponent<Minimap>();
+        Set(minimap, "map", floor.rectTransform);
+        Set(minimap, "arrow", arrow.rectTransform);
+        Set(minimap, "cone", cone.rectTransform);
+        Set(minimap, "mark", mark.rectTransform);
+        Set(minimap, "vitalIcons", icons);
+        Set(minimap, "destroyedIcon", LoadPicture("Mapa_destruido"));
+        Set(minimap, "player", player.transform);
+        Set(minimap, "furniture", furniture);
+        Set(minimap, "vitalPoints", vitals);
+        SetLayer(corner, 5);
+    }
+
+    static RawImage Picture(Transform parent, string name, float width, float height)
+    {
+        RawImage image = new GameObject(name, typeof(RectTransform)).AddComponent<RawImage>();
+        image.texture = LoadPicture(name);
+        image.raycastTarget = false;
+        Pin(image.rectTransform, parent, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width, height));
+        return image;
+    }
+
+    static Texture2D LoadPicture(string name)
+    {
+        string path = root + "/Imagens/" + name + ".png";
+        if (AssetImporter.GetAtPath(path) is TextureImporter importer &&
+            importer.textureCompression != TextureImporterCompression.Uncompressed)
+        {
+            importer.textureCompression = TextureImporterCompression.Uncompressed;   // compressão mancha linha fina
+            importer.alphaIsTransparency = true;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.filterMode = FilterMode.Trilinear;   // nítido também quando a janela do jogo é pequena
+            importer.mipMapBias = -0.5f;
+            importer.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
     static RectTransform Panel(Transform parent, string name, Vector2 anchor, Vector2 position, Vector2 size)
     {
         Image panel = new GameObject(name, typeof(RectTransform)).AddComponent<Image>();
         panel.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd");
         panel.type = Image.Type.Sliced;
         panel.pixelsPerUnitMultiplier = 0.35f;   // cantos mais redondos
-        panel.color = new Color(0.09f, 0.1f, 0.115f, 0.8f);
+        panel.color = new Color(0.09f, 0.1f, 0.115f, 0.92f);
         panel.raycastTarget = false;
         Pin(panel.rectTransform, parent, anchor, position, size);
         return panel.rectTransform;

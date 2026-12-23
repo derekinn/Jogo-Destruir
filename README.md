@@ -39,6 +39,22 @@ Se o menu **Jogo** não aparecer, abra **Window > General > Console** e veja a p
 
 Ferramentas e chave são pegas ao chegar perto.
 
+## Mapa
+
+O mapa do canto gira junto com a câmera: o que está em cima dele é o que está na sua frente.
+
+- **Seta e cone claro:** você e o que está vendo.
+- **Ícones dourados:** servidor, gerador e cofre. Viram um X vermelho quando caem.
+- **Marcas claras:** o que ainda dá para quebrar.
+
+Para mudar, selecione **Tela > Mapa** na cena e, no componente **Minimap**:
+
+| Opção | O que faz |
+| --- | --- |
+| Rotate | Desligada, o mapa fica parado e só a seta gira |
+| Keep Player Centered | Ligada, a seta fica no meio e o mapa anda |
+| Zoom | Aproxima ou afasta |
+
 ## O caminho
 
 1. A porta do administrativo quebra na mão. Lá dentro, o extintor está na parede.
@@ -56,5 +72,6 @@ Ferramentas e chave são pegas ao chegar perto.
 | `Modelos` | Objetos, portas e salas em FBX, inteiros e quebrados |
 | `Sons` | Sons provisórios |
 | `Fontes` | Baloo 2, com a licença OFL |
+| `Imagens` | Desenhos do mapa |
 
 "Montar empresa" pode rodar de novo, mas refaz os prefabs e a cena: o que você mudou neles se perde. Só os materiais ficam. Faça um commit antes.
