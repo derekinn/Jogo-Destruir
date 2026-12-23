@@ -1,4 +1,4 @@
-# Jogo: destruir a empresa
+# Jogo-Destruir
 
 Primeira pessoa, em Unity. Prometeram um aumento, não deram, e agora você quebra a empresa inteira até derrubar os três pontos vitais: servidor, gerador e cofre.
 
@@ -11,7 +11,7 @@ O repositório traz a pasta `Assets/Jogo`. O resto do projeto quem cria é o Uni
 
    ```
    git init -b main
-   git remote add origin https://github.com/derekinn/Jogo.git
+   git remote add origin https://github.com/derekinn/Jogo-Destruir.git
    git pull origin main
    ```
 
