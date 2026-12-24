@@ -2,9 +2,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEditor.Rendering;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
@@ -22,7 +24,8 @@ public static class GameAssembler
         public readonly string Name, Sound;
         public readonly int Toughness, Price;
         public readonly Tool MinTool;
-        public Bounds[] Boxes;   // caixas de colisão, só quando a caixa do modelo inteiro não serve
+        public Bounds[] Boxes;         // caixas de colisão, só quando a caixa do modelo inteiro não serve
+        public bool OnFloor = true;    // o que está no chão, o chefe contorna
 
         public Item(string name, int toughness, int price, string sound, Tool minTool = Tool.Hands)
         {
@@ -40,11 +43,11 @@ public static class GameAssembler
     static readonly Item[] Items =
     {
         //        nome           resistência  preço   som ao quebrar     ferramenta mínima
-        new Item("Telefone",          1,        300, "quebra_plastico"),
+        new Item("Telefone",          1,        300, "quebra_plastico") { OnFloor = false },
         new Item("Planta",            1,        200, "quebra_vaso") { Boxes = new[] { Box(0f, 0.375f, 0f, 0.42f, 0.75f, 0.42f) } },
-        new Item("Computador",        2,       4000, "quebra_tela"),
+        new Item("Computador",        2,       4000, "quebra_tela") { OnFloor = false },
         new Item("Cadeira",           2,        600, "quebra_plastico"),
-        new Item("Tv",                3,       3000, "quebra_tela"),
+        new Item("Tv",                3,       3000, "quebra_tela") { OnFloor = false },
         new Item("Mesa",              5,        900, "quebra_madeira"),
         new Item("Escrivaninha",      6,       1200, "quebra_madeira"),
 
@@ -56,14 +59,14 @@ public static class GameAssembler
         new Item("Sofa",              4,       2000, "quebra_madeira"),
         new Item("Mesa_centro",       1,        350, "quebra_vidro"),
         new Item("Bebedouro",         2,        700, "quebra_plastico"),
-        new Item("Quadro",            1,        220, "quebra_vidro"),
+        new Item("Quadro",            1,        220, "quebra_vidro") { OnFloor = false },
         new Item("Lixeira",           1,         60, "quebra_plastico"),
 
         new Item("Geladeira",         5,       4000, "quebra_metal"),
-        new Item("Microondas",        2,        700, "quebra_tela"),
-        new Item("Cafeteira",         2,       2800, "quebra_vidro"),
+        new Item("Microondas",        2,        700, "quebra_tela") { OnFloor = false },
+        new Item("Cafeteira",         2,       2800, "quebra_vidro") { OnFloor = false },
         new Item("Bancada",           8,       1800, "quebra_madeira") { Boxes = new[] { Box(0f, 0.455f, 0f, 2.44f, 0.91f, 0.64f) } },
-        new Item("Prateleira",        1,        180, "quebra_vidro"),
+        new Item("Prateleira",        1,        180, "quebra_vidro") { OnFloor = false },
         new Item("Mesa_copa",         3,        600, "quebra_madeira"),
         new Item("Cadeira_copa",      1,        150, "quebra_madeira"),
 
@@ -139,7 +142,7 @@ public static class GameAssembler
             }
 
             Progress("Montando as salas", 0.75f);
-            LockedDoor storeroom = BuildRooms();
+            LockedDoor storeroom = BuildRooms(out Elevator elevator, out NavMeshData floor);
             Transform furniture = BuildFurniture(out Breakable[] vitals);
             BuildLights();
 
@@ -151,6 +154,9 @@ public static class GameAssembler
             GameHud hud = BuildHud(game, player, furniture.GetComponentsInChildren<Breakable>().Length);
             BuildMap(hud.transform, player, furniture, vitals);
             BuildKey(game, hud, storeroom, furniture);
+
+            Progress("Criando o chefe", 0.95f);
+            BuildBoss(game, player, elevator, floor, BuildGuardPosts(furniture, vitals));
 
             EditorSceneManager.SaveScene(scene, scenePath);
             AddToBuild(scenePath);
@@ -177,7 +183,7 @@ public static class GameAssembler
         List<string> needed = new List<string>
         {
             "Relogio", "Caneca", "Papeis", "Extintor", "Marreta", "Chave", "Porta_folha", "Elevador_folha",
-            "Punho_direito", "Punho_esquerdo", "Extintor_na_mao", "Marreta_na_mao",
+            "Punho_direito", "Punho_esquerdo", "Extintor_na_mao", "Marreta_na_mao", "Chefe",
         };
         needed.AddRange(Rooms.Select(room => "Sala_" + room));
         foreach (Item item in Items)
@@ -320,6 +326,8 @@ public static class GameAssembler
             box.size = bounds.size;
         }
 
+        if (item.OnFloor) BlockBoss(whole);
+
         Breakable breakable = whole.AddComponent<Breakable>();
         Set(breakable, "toughness", item.Toughness);
         Set(breakable, "price", item.Price);
@@ -328,6 +336,25 @@ public static class GameAssembler
         Set(breakable, "hitSounds", Sounds("golpe"));
         Set(breakable, "breakSounds", Sounds(item.Sound));
         SavePrefab(whole, item.Name);
+    }
+
+    // Abre um buraco no chão do chefe enquanto o objeto existir: ele desvia, e o caminho volta quando quebra
+    static void BlockBoss(GameObject target)
+    {
+        Bounds area = new Bounds();
+        BoxCollider[] boxes = target.GetComponents<BoxCollider>();
+        for (int i = 0; i < boxes.Length; i++)
+        {
+            Bounds box = new Bounds(boxes[i].center, boxes[i].size);
+            if (i == 0) area = box;
+            else area.Encapsulate(box);
+        }
+
+        NavMeshObstacle obstacle = target.AddComponent<NavMeshObstacle>();
+        obstacle.shape = NavMeshObstacleShape.Box;
+        obstacle.center = area.center;
+        obstacle.size = area.size;
+        obstacle.carving = true;
     }
 
     // Peças "Caco_" caem com a física; peças "Fixo_" ficam onde estão
@@ -394,24 +421,33 @@ public static class GameAssembler
         "servidor", "gerador", "cofre", "elevador", "exterior",
     };
 
-    static LockedDoor BuildRooms()
+    static LockedDoor BuildRooms(out Elevator elevator, out NavMeshData floor)
     {
         Transform rooms = new GameObject("Salas").transform;
         foreach (string room in Rooms) SpawnModel("Sala_" + room, rooms, Vector3.zero, 180f);
         SpawnModel("Relogio", rooms, new Vector3(-5.45f, 2.25f, 4.5f), 180f);
 
-        // As duas folhas do elevador ficam fechadas até o chefe existir
-        SpawnModel("Elevador_folha", rooms, new Vector3(14.1f, 0f, -6.45f), -90f);
-        SpawnModel("Elevador_folha", rooms, new Vector3(14.1f, 0f, -5.75f), -90f);
-
-        BuildWalls(rooms);
+        elevator = BuildElevator(rooms);
+        floor = BakeFloor(BuildWalls(rooms));
         BuildTool("Extintor", rooms, new Vector3(1.55f, 1.35f, 4.4f), 180f, Tool.Extinguisher);
         BuildTool("Marreta", rooms, new Vector3(-4f, 1.25f, -14.42f), 0f, Tool.Sledgehammer);
         return BuildStoreroomDoor(rooms);
     }
 
+    // A parede de fora continua fechando o vão: o chefe sai por ele, mas o jogador não entra
+    static Elevator BuildElevator(Transform rooms)
+    {
+        GameObject shaft = new GameObject("Elevador");
+        shaft.transform.SetParent(rooms, false);
+        Elevator elevator = shaft.AddComponent<Elevator>();
+        Set(elevator, "leftLeaf", SpawnModel("Elevador_folha", shaft.transform, new Vector3(14.1f, 0f, -6.45f), -90f).transform);
+        Set(elevator, "rightLeaf", SpawnModel("Elevador_folha", shaft.transform, new Vector3(14.1f, 0f, -5.75f), -90f).transform);
+        Set(elevator, "exit", Station(shaft.transform, "Saida", new Vector3(12.9f, 0f, -6.1f), -90f));
+        return elevator;
+    }
+
     // Paredes grossas e invisíveis: nenhum caco atravessa nem sai pela janela
-    static void BuildWalls(Transform rooms)
+    static Transform BuildWalls(Transform rooms)
     {
         Transform walls = new GameObject("Colisores").transform;
         walls.SetParent(rooms, false);
@@ -431,6 +467,36 @@ public static class GameAssembler
         WallZ(walls, "Gerador e almoxarifado", -6.1f, -5.9f, -14.5f, -7.7f);
         WallZ(walls, "Almoxarifado e recepcao", -2.1f, -1.9f, -14.5f, -7.7f);
         WallZ(walls, "Recepcao e copa", 6.9f, 7.1f, -14.5f, -7.7f);
+        return walls;
+    }
+
+    const float BossRadius = 0.4f, BossHeight = 1.9f;
+
+    // Chão por onde o chefe anda, calculado com a empresa vazia. Móveis e portas entram depois, durante o jogo.
+    static NavMeshData BakeFloor(Transform walls)
+    {
+        List<NavMeshBuildSource> sources = new List<NavMeshBuildSource>();
+        foreach (BoxCollider box in walls.GetComponentsInChildren<BoxCollider>())
+            sources.Add(new NavMeshBuildSource
+            {
+                shape = NavMeshBuildSourceShape.Box,
+                size = box.size,
+                transform = box.transform.localToWorldMatrix,
+                area = box.name == "Piso" ? 0 : 1,   // 0 é onde se anda; 1, onde não se anda
+            });
+
+        NavMeshBuildSettings settings = NavMesh.GetSettingsByID(0);
+        settings.agentRadius = BossRadius;
+        settings.agentHeight = BossHeight;
+        settings.agentClimb = 0.1f;
+        settings.overrideVoxelSize = true;
+        settings.voxelSize = 0.08f;
+        settings.buildHeightMesh = true;   // o pé fica no chão, e não alguns centímetros acima
+
+        NavMeshData floor = NavMeshBuilder.BuildNavMeshData(settings, sources, Box(0f, 1f, -5f, 30f, 3f, 22f),
+                                                            Vector3.zero, Quaternion.identity);
+        AssetDatabase.CreateAsset(floor, root + "/Ajustes/Chao_do_chefe.asset");
+        return floor;
     }
 
     // Vão de porta: centro, largura e altura
@@ -500,6 +566,7 @@ public static class GameAssembler
         BoxCollider box = leaf.AddComponent<BoxCollider>();
         box.center = bounds.center;
         box.size = new Vector3(bounds.size.x, bounds.size.y, 0.06f);
+        BlockBoss(leaf);
         return leaf.transform;
     }
 
@@ -877,6 +944,106 @@ public static class GameAssembler
         foreach (Renderer renderer in hand.GetComponentsInChildren<Renderer>(true))
             renderer.shadowCastingMode = ShadowCastingMode.Off;
         return hand.transform;
+    }
+
+    // ------------------------------------------------------------------ chefe
+
+    // Para cada ponto vital, um lugar ao lado dele (sem tapar a frente) e outro no corredor, de frente para a porta
+    static GuardPost[] BuildGuardPosts(Transform furniture, Breakable[] vitals)
+    {
+        string[] doors = { "Porta_vidro", "Grade", "Porta_aco" };   // na ordem dos pontos vitais
+        Transform parent = new GameObject("Guarda do chefe").transform;
+        Breakable[] items = furniture.GetComponentsInChildren<Breakable>();
+
+        GuardPost[] posts = new GuardPost[vitals.Length];
+        for (int i = 0; i < posts.Length; i++)
+        {
+            Transform vital = vitals[i].transform;
+            Breakable door = items.First(item => item.name == doors[i]);
+            Transform spot = Station(parent, vital.name, vital.TransformPoint(new Vector3(1.45f, 0f, 1f)), 0f);
+
+            // O punho alcança 1,04 m
+            Vector3 hallway = door.transform.position;
+            hallway.z += hallway.z > -6.1f ? -1.08f : 1.08f;
+            Transform front = Station(parent, "Na frente: " + door.name, hallway, 0f);
+
+            posts[i] = spot.gameObject.AddComponent<GuardPost>();
+            Set(posts[i], "vital", vitals[i]);
+            Set(posts[i], "door", door);
+            Set(posts[i], "doorSpot", front);
+        }
+        return posts;
+    }
+
+    static void BuildBoss(GameManager game, PlayerAttack player, Elevator elevator, NavMeshData floor, GuardPost[] posts)
+    {
+        GameObject boss = new GameObject("Chefe");
+        boss.transform.position = new Vector3(15.15f, 0f, -6.1f);        // dentro do elevador
+        boss.transform.rotation = Quaternion.Euler(0f, -90f, 0f);        // de frente para o corredor
+
+        AnimatorController moves = BuildBossMoves();
+        GameObject model = SpawnModel("Chefe");
+        model.transform.SetParent(boss.transform, false);
+        foreach (SkinnedMeshRenderer skin in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+            skin.updateWhenOffscreen = true;                             // senão ele some quando cai
+
+        Animator animator = model.GetComponent<Animator>();
+        if (animator == null) animator = model.AddComponent<Animator>();
+        animator.runtimeAnimatorController = moves;
+        animator.applyRootMotion = false;                                // quem anda é o agente
+
+        CapsuleCollider body = boss.AddComponent<CapsuleCollider>();
+        body.radius = 0.35f;
+        body.height = BossHeight;
+        body.center = new Vector3(0f, BossHeight / 2f, 0f);
+        boss.AddComponent<Rigidbody>().isKinematic = true;               // empurra os cacos, e nada empurra ele
+
+        NavMeshAgent agent = boss.AddComponent<NavMeshAgent>();
+        agent.radius = BossRadius;
+        agent.height = BossHeight;
+        agent.speed = 2.4f;
+        agent.acceleration = 8f;
+        agent.angularSpeed = 400f;
+        agent.stoppingDistance = 0.1f;
+        agent.enabled = false;
+
+        BossBrain brain = boss.AddComponent<BossBrain>();
+        Set(brain, "game", game);
+        Set(brain, "elevator", elevator);
+        Set(brain, "player", player.transform);
+        Set(brain, "posts", posts);
+        Set(brain, "animator", animator);
+        Set(brain, "body", body);
+        Set(brain, "agent", agent);
+        Set(brain, "floor", floor);
+    }
+
+    // Um estado para cada animação do modelo, sem setas entre eles: quem troca é o BossBrain
+    static AnimatorController BuildBossMoves()
+    {
+        string path = root + "/Modelos/Chefe.fbx";
+        ModelImporter importer = (ModelImporter)AssetImporter.GetAtPath(path);
+        ModelImporterClipAnimation[] takes = importer.defaultClipAnimations;
+        foreach (ModelImporterClipAnimation take in takes)
+        {
+            take.name = take.takeName.Substring(take.takeName.LastIndexOf('|') + 1);   // "Esqueleto|Andar" vira "Andar"
+            take.loopTime = take.name == "Parado" || take.name == "Andar";
+        }
+        importer.animationType = ModelImporterAnimationType.Generic;
+        importer.preserveHierarchy = true;
+        importer.clipAnimations = takes;
+        importer.SaveAndReimport();
+
+        AnimatorController moves = AnimatorController.CreateAnimatorControllerAtPath(root + "/Ajustes/Chefe.controller");
+        AnimatorStateMachine states = moves.layers[0].stateMachine;
+        foreach (AnimationClip clip in AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>())
+        {
+            if (clip.name.StartsWith("__preview__")) continue;
+            AnimatorState state = states.AddState(clip.name);
+            state.motion = clip;
+            if (clip.name == "Parado") states.defaultState = state;
+        }
+        return moves;
     }
 
     // ------------------------------------------------------------------ tela

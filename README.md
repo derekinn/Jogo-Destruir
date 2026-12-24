@@ -61,7 +61,18 @@ Para mudar, selecione **Tela > Mapa** na cena e, no componente **Minimap**:
 2. O extintor quebra a porta de vidro do servidor.
 3. A terceira mesa ou escrivaninha quebrada solta a chave do almoxarifado.
 4. No almoxarifado está a marreta, que quebra a grade do gerador e a porta de aço do cofre.
-5. O chefe ainda não existe. Por enquanto, o jogo termina quando cai o terceiro ponto vital.
+5. Quando cai o segundo ponto vital, o chefe sai do elevador, vai até a sala do último, arromba a porta se ela ainda estiver inteira e fica de guarda.
+6. Por enquanto ele não ataca nem apanha: o jogo termina quando cai o terceiro ponto vital, e ele cai junto.
+
+## O chefe
+
+O modelo, com esqueleto e seis animações (parado, andar, socar, arremessar, cair e levantar), está em `Modelos/Chefe.fbx`. Na cena:
+
+- **Chefe:** o componente **Boss Brain** decide o que ele faz, e o **Nav Mesh Agent** tem a velocidade.
+- **Guarda do chefe:** os lugares onde ele fica. Dá para arrastar.
+- **Salas > Elevador:** as duas portas e o tempo que levam para abrir.
+
+Ele desvia do que está no chão. Quando um móvel ou uma porta quebra, o caminho por ali abre. Se você ficar na frente dele, ele para e espera.
 
 ## Pastas de `Assets/Jogo`
 
@@ -73,5 +84,6 @@ Para mudar, selecione **Tela > Mapa** na cena e, no componente **Minimap**:
 | `Sons` | Sons provisórios |
 | `Fontes` | Baloo 2, com a licença OFL |
 | `Imagens` | Desenhos do mapa |
+| `Ajustes` | Criada pelo montador: visual da câmera, animações do chefe e o chão por onde ele anda |
 
 "Montar empresa" pode rodar de novo, mas refaz os prefabs e a cena: o que você mudou neles se perde. Só os materiais ficam. Faça um commit antes.
