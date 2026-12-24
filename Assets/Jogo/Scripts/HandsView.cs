@@ -21,6 +21,11 @@ public class HandsView : MonoBehaviour
     bool useLeft;
     float walk;
 
+    bool carrying;            // com um objeto nas mãos
+    Vector3 grip;             // onde a mão direita segura; a esquerda é o espelho
+    float grab;               // 0 = mãos no lugar, 1 = segurando
+    float push = 1f;          // 0 = soltou agora, 1 = acabou o arremesso
+
     void Awake()
     {
         rightHome = LocalPose(rightHand);
@@ -44,11 +49,28 @@ public class HandsView : MonoBehaviour
 
     void Show(Tool tool)
     {
-        rightHand.gameObject.SetActive(tool == Tool.Hands);
-        leftHand.gameObject.SetActive(tool == Tool.Hands);
-        extinguisher.gameObject.SetActive(tool == Tool.Extinguisher);
-        sledgehammer.gameObject.SetActive(tool == Tool.Sledgehammer);
+        bool busy = carrying || push < 1f;   // a ferramenta some enquanto as mãos estão ocupadas
+        rightHand.gameObject.SetActive(busy || tool == Tool.Hands);
+        leftHand.gameObject.SetActive(busy || tool == Tool.Hands);
+        extinguisher.gameObject.SetActive(!busy && tool == Tool.Extinguisher);
+        sledgehammer.gameObject.SetActive(!busy && tool == Tool.Sledgehammer);
         swing = 1f;
+    }
+
+    public void Carry(Vector3 rightGrip)
+    {
+        grip = rightGrip;
+        grab = 0f;
+        push = 1f;
+        carrying = true;
+        Show(attack.Current);
+    }
+
+    // Soltou: as mãos vão para a frente e a ferramenta volta
+    public void Release()
+    {
+        carrying = false;
+        push = 0f;
     }
 
     void OnSwung(Tool tool)
@@ -63,8 +85,12 @@ public class HandsView : MonoBehaviour
         swing = Mathf.MoveTowards(swing, 1f, Time.deltaTime / duration);
         float hit = Mathf.Sin(Mathf.Sqrt(swing) * Mathf.PI);   // vai rápido e volta devagar
 
-        Punch(rightHand, rightHome, useLeft ? 0f : hit, 1f);
-        Punch(leftHand, leftHome, useLeft ? hit : 0f, -1f);
+        if (carrying || push < 1f) HoldItem();
+        else
+        {
+            Punch(rightHand, rightHome, useLeft ? 0f : hit, 1f);
+            Punch(leftHand, leftHome, useLeft ? hit : 0f, -1f);
+        }
 
         extinguisher.localPosition = extinguisherHome.position + new Vector3(-0.08f, 0.09f, 0.3f) * hit;
         extinguisher.localRotation = extinguisherHome.rotation * Quaternion.Euler(-8f * hit, 0f, 0f);
@@ -78,6 +104,22 @@ public class HandsView : MonoBehaviour
         walk += Time.deltaTime * (1.8f + 2.2f * speed);
         float size = 0.004f + 0.0028f * speed;
         transform.localPosition = new Vector3(Mathf.Cos(walk * 0.5f) * size, Mathf.Sin(walk) * size, 0f);
+    }
+
+    void HoldItem()
+    {
+        grab = Mathf.MoveTowards(grab, 1f, Time.deltaTime / 0.15f);
+        Vector3 place = Vector3.Lerp(rightHome.position, grip, grab);
+        if (!carrying)
+        {
+            push = Mathf.MoveTowards(push, 1f, Time.deltaTime / 0.3f);
+            place += new Vector3(0f, 0.08f, 0.25f) * Mathf.Sin(push * Mathf.PI);
+            if (push == 1f) Show(attack.Current);
+        }
+        rightHand.localPosition = place;
+        leftHand.localPosition = new Vector3(-place.x, place.y, place.z);
+        rightHand.localRotation = rightHome.rotation;
+        leftHand.localRotation = leftHome.rotation;
     }
 
     static void Punch(Transform hand, Pose home, float amount, float side)

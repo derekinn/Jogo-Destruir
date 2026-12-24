@@ -30,6 +30,7 @@ fake/roda.sh chefe     # só o chefe
 fake/roda.sh chegada   # só a chegada dele: luz, sirene, falas e elevador, nas seis ordens
 fake/roda.sh defesa    # só a defesa: blindagem, tombos, socos, arremessos, desmaio e o fim
 fake/roda.sh luta      # só a luta final: perseguição, vida, desmaio, vitória e três partidas inteiras seguidas
+fake/roda.sh arremesso # só o que o jogador pega e arremessa: cada objeto, os alvos, o chefe e 200 direções sorteadas
 python3 fake/avisos.py # mede se os avisos cabem na caixa da tela
 tc/confere.sh          # confere os tipos; na primeira vez baixa o código de referência do Unity
 ```
@@ -44,13 +45,13 @@ cd fake && dotnet bin/teste.dll foto q.json 2.5 -6.3 0 -2     # arquivo, x, z, g
 cd ../sim && ./tira.sh q.json saida.png "&som=10"
 ```
 
-`dotnet bin/teste.dll defesa-foto` grava as cenas da defesa: cada blindagem, cada objeto na mão do chefe, o tombo e o desmaio. `luta-foto` grava a fala, a perseguição, o soco e a vitória.
+`dotnet bin/teste.dll defesa-foto` grava as cenas da defesa: cada blindagem, cada objeto na mão do chefe, o tombo e o desmaio. `luta-foto` grava a fala, a perseguição, o soco e a vitória, e `arremesso-foto`, os objetos nas mãos do jogador.
 
 Para vídeo, `dotnet bin/teste.dll filme chefe` (ou `filme chegada`, `filme defesa`, `filme luta`) grava a partida, `node filme.js 0 200 quadros` desenha os quadros e `python3 som.py som.wav` mistura o som.
 
 ## Mudar um som ou uma imagem
 
-Cada programa de `sons` grava na pasta em que é chamado; os da defesa estão no `sons4.py` e os da luta, no `sons5.py`. `python3 mapa/dano.py Dano.png` refaz as bordas vermelhas, e `python3 mapa/carimbo.py Carimbo.png`, o carimbo da vitória.
+Cada programa de `sons` grava na pasta em que é chamado; os da defesa estão no `sons4.py` os da luta, no `sons5.py`, e o de pegar um objeto, no `sons6.py`. `python3 mapa/dano.py Dano.png` refaz as bordas vermelhas, e `python3 mapa/carimbo.py Carimbo.png`, o carimbo da vitória.
 
 ## Mudar um modelo
 

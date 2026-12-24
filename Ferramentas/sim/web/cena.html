@@ -39,7 +39,7 @@ window.olha=(p,yaw,pitch)=>{const a=yaw*Math.PI/180,b=pitch*Math.PI/180;const d=
  // as maos acompanham a camera
  cam.updateMatrixWorld();const c0=new T.Matrix4().compose(P(cena.camera.p),Q(cena.camera.q),new T.Vector3(1,1,1)).invert();const qy=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-a),qx=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),b);const novo=new T.Matrix4().compose(P(p),qy.multiply(qx),new T.Vector3(1,1,1));
  for(const o of itens)if(o.userData.raiz==='Jogador'){const m0=new T.Matrix4().compose(P(o.userData.p),Q(o.userData.q),new T.Vector3(1,1,1));m0.premultiply(c0).premultiply(novo);m0.decompose(o.position,o.quaternion,o.scale);}};
-window.maos=n=>{for(const o of itens)if(o.userData.raiz==='Jogador')o.visible=n.includes(o.userData.fbx)};
+window.maos=n=>{for(const o of itens)if(o.userData.raiz==='Jogador')o.visible=n?n.includes(o.userData.fbx):o.userData.ativo};   // sem lista: o que esta na mao de verdade
 window.tira=f=>{for(const o of itens)if(f(o.userData))o.visible=false};
 window.telaJ=await criaHud(r,W,H,cena.tela.nos,cena.tela.estado,{vies:+(qs.get('vies')||0),tri:qs.get('tri')==='1'});window.comTela=true;
 window.hud=(txt={},vis={})=>{comTela=txt!==false;if(!comTela)return;telaJ.muda(cena.tela.estado);for(const [k,v] of Object.entries(vis))telaJ.mostra(k,v);for(const [k,v] of Object.entries(txt))telaJ.texto(k,v);};

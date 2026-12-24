@@ -34,6 +34,7 @@ Se o menu **Jogo** não aparecer, abra **Window > General > Console** e veja a p
 | WASD ou setas | Anda |
 | Mouse | Olha |
 | Botão esquerdo | Bate; pode segurar |
+| Botão direito | Pega o objeto leve que está na mira; depois, qualquer botão arremessa |
 | R | Recomeça |
 | Esc | Solta o mouse; clique no jogo para prender de novo |
 
@@ -59,7 +60,7 @@ Para mudar, selecione **Tela > Mapa** na cena e, no componente **Minimap**:
 ## O caminho
 
 1. A porta do administrativo quebra na mão. Lá dentro, o extintor está na parede.
-2. O extintor quebra a porta de vidro do servidor.
+2. O extintor quebra a porta de vidro do servidor. Uma cadeira arremessada também.
 3. A terceira mesa ou escrivaninha quebrada solta a chave do almoxarifado.
 4. No almoxarifado está a marreta, que quebra a grade do gerador e a porta de aço do cofre.
 5. Quando cai o primeiro ponto vital, a luz falha e volta mais fraca, a sirene toca e o chefe ameaça pelo alto-falante.
@@ -68,9 +69,20 @@ Para mudar, selecione **Tela > Mapa** na cena e, no componente **Minimap**:
 8. Quando o último cai, quase toda a luz apaga e a luta final começa. O chefe levanta, a barra de vida dele aparece e ele persegue você pela empresa.
 9. Quando a vida dele acaba, você vence: o seu pedido de aumento aparece com o carimbo "AUMENTO APROVADO" e o prejuízo total. Aperte R para jogar de novo ou continue quebrando.
 
+## Arremesso
+
+A mira fica dourada quando dá para pegar alguma coisa.
+
+- **O que dá para pegar:** cadeiras, computadores, telefones, plantas, quadros, lixeiras, caixas, a cafeteira e o micro-ondas. São as mesmas coisas que o chefe arremessa: o que você joga, ele não joga mais.
+- **Força:** 6, contra 4 da marreta. O objeto se quebra junto e também conta no prejuízo.
+- **O que quebra:** tudo o que o extintor quebra, com vidro e servidor. A grade, a porta de aço, o gerador e o cofre continuam pedindo a marreta.
+- **No chefe:** conta como um golpe na defesa e tira 6 de vida na luta final.
+
+Para mudar a força, a velocidade ou o alcance, selecione **Jogador** na cena e veja o componente **Player Grab**.
+
 ## A defesa
 
-- **Derrubar o chefe:** três golpes, com qualquer ferramenta. Ele fica 4 segundos no chão, com a blindagem aberta, e depois levanta. São uns três tombos até o último ponto cair.
+- **Derrubar o chefe:** três golpes, com qualquer ferramenta ou objeto arremessado. Ele fica 4 segundos no chão, com a blindagem aberta, e depois levanta. São uns três tombos até o último ponto cair.
 - **Soco:** tira 25 de vida. Dá para escapar recuando quando ele arma o braço.
 - **Arremesso:** tira 15. Ele pega cadeiras, computadores, plantas e outras coisas que você deixou inteiras. Saia da frente ou fique atrás de uma parede.
 - **Quanto mais você quebrou antes, menos ele arremessa:** com mais de 60% da empresa inteira, um arremesso a cada 2 segundos; entre 30% e 60%, a cada 3; abaixo disso, a cada 5. O que ele arremessa também conta no prejuízo.

@@ -26,7 +26,7 @@ public static class GameAssembler
         public readonly Tool MinTool;
         public Bounds[] Boxes;         // caixas de colisão, só quando a caixa do modelo inteiro não serve
         public bool OnFloor = true;    // o que está no chão, o chefe contorna
-        public bool Throwable;         // cabe na mão do chefe
+        public bool Light;             // dá para levantar: o jogador e o chefe arremessam
 
         public Item(string name, int toughness, int price, string sound, Tool minTool = Tool.Hands)
         {
@@ -44,10 +44,10 @@ public static class GameAssembler
     static readonly Item[] Items =
     {
         //        nome           resistência  preço   som ao quebrar     ferramenta mínima
-        new Item("Telefone",          1,        300, "quebra_plastico") { Throwable = true, OnFloor = false },
-        new Item("Planta",            1,        200, "quebra_vaso") { Throwable = true, Boxes = new[] { Box(0f, 0.375f, 0f, 0.42f, 0.75f, 0.42f) } },
-        new Item("Computador",        2,       4000, "quebra_tela") { Throwable = true, OnFloor = false },
-        new Item("Cadeira",           2,        600, "quebra_plastico") { Throwable = true },
+        new Item("Telefone",          1,        300, "quebra_plastico") { Light = true, OnFloor = false },
+        new Item("Planta",            1,        200, "quebra_vaso") { Light = true, Boxes = new[] { Box(0f, 0.375f, 0f, 0.42f, 0.75f, 0.42f) } },
+        new Item("Computador",        2,       4000, "quebra_tela") { Light = true, OnFloor = false },
+        new Item("Cadeira",           2,        600, "quebra_plastico") { Light = true },
         new Item("Tv",                3,       3000, "quebra_tela") { OnFloor = false },
         new Item("Mesa",              5,        900, "quebra_madeira"),
         new Item("Escrivaninha",      6,       1200, "quebra_madeira"),
@@ -60,19 +60,19 @@ public static class GameAssembler
         new Item("Sofa",              4,       2000, "quebra_madeira"),
         new Item("Mesa_centro",       1,        350, "quebra_vidro"),
         new Item("Bebedouro",         2,        700, "quebra_plastico"),
-        new Item("Quadro",            1,        220, "quebra_vidro") { Throwable = true, OnFloor = false },
-        new Item("Lixeira",           1,         60, "quebra_plastico") { Throwable = true },
+        new Item("Quadro",            1,        220, "quebra_vidro") { Light = true, OnFloor = false },
+        new Item("Lixeira",           1,         60, "quebra_plastico") { Light = true },
 
         new Item("Geladeira",         5,       4000, "quebra_metal"),
-        new Item("Microondas",        2,        700, "quebra_tela") { Throwable = true, OnFloor = false },
-        new Item("Cafeteira",         2,       2800, "quebra_vidro") { Throwable = true, OnFloor = false },
+        new Item("Microondas",        2,        700, "quebra_tela") { Light = true, OnFloor = false },
+        new Item("Cafeteira",         2,       2800, "quebra_vidro") { Light = true, OnFloor = false },
         new Item("Bancada",           8,       1800, "quebra_madeira") { Boxes = new[] { Box(0f, 0.455f, 0f, 2.44f, 0.91f, 0.64f) } },
         new Item("Prateleira",        1,        180, "quebra_vidro") { OnFloor = false },
         new Item("Mesa_copa",         3,        600, "quebra_madeira"),
-        new Item("Cadeira_copa",      1,        150, "quebra_madeira") { Throwable = true },
+        new Item("Cadeira_copa",      1,        150, "quebra_madeira") { Light = true },
 
         new Item("Estante",           4,        900, "quebra_metal"),
-        new Item("Caixa_papelao",     1,         40, "quebra_plastico") { Throwable = true },
+        new Item("Caixa_papelao",     1,         40, "quebra_plastico") { Light = true },
         new Item("Rack",              6,       8000, "quebra_tela"),
         new Item("Tambor",            3,        250, "quebra_metal"),
 
@@ -179,7 +179,7 @@ public static class GameAssembler
 
         EditorUtility.DisplayDialog("Pronto!",
             "A empresa está montada. Aperte o botão Play, no topo do Unity, e clique na janela do jogo.\n\n" +
-            "WASD anda, o mouse olha, segurar o botão esquerdo bate e R recomeça.", "Bora");
+            "WASD anda, o mouse olha, segurar o botão esquerdo bate, o direito pega e arremessa, e R recomeça.", "Bora");
     }
 
     static bool CanBuild()
@@ -343,6 +343,7 @@ public static class GameAssembler
         Set(breakable, "toughness", item.Toughness);
         Set(breakable, "price", item.Price);
         Set(breakable, "minTool", item.MinTool);
+        Set(breakable, "isLight", item.Light);
         Set(breakable, "brokenPrefab", broken);
         Set(breakable, "hitSounds", Sounds("golpe"));
         Set(breakable, "breakSounds", Sounds(item.Sound));
@@ -1004,6 +1005,13 @@ public static class GameAssembler
         Set(handsView, "extinguisher", extinguisher);
         Set(handsView, "sledgehammer", sledgehammer);
 
+        PlayerGrab grab = player.AddComponent<PlayerGrab>();
+        Set(grab, "cam", eyes.transform);
+        Set(grab, "attack", attack);
+        Set(grab, "hands", handsView);
+        Set(grab, "grabSound", Sound("agarrar"));
+        Set(grab, "throwSound", Sound("arremesso"));
+
         SetLayer(player, GameLayers.Player);
         return attack;
     }
@@ -1138,8 +1146,7 @@ public static class GameAssembler
         Set(voice, "health", health);
 
         // O que ele pode pegar para arremessar
-        HashSet<string> light = new HashSet<string>(Items.Where(item => item.Throwable).Select(item => item.Name));
-        Breakable[] throwables = furniture.GetComponentsInChildren<Breakable>().Where(item => light.Contains(item.name)).ToArray();
+        Breakable[] throwables = furniture.GetComponentsInChildren<Breakable>().Where(item => item.IsLight).ToArray();
 
         BossBrain brain = boss.AddComponent<BossBrain>();
         Set(brain, "voice", voice);
@@ -1214,11 +1221,15 @@ public static class GameAssembler
         Text vitals = Label(goals, "Vitais", "Pontos vitais: 0 de 3", 42, cream, TextAnchor.MiddleCenter, new Rect(0f, 58f, 470f, 64f));
         Text remaining = Label(goals, "Inteiros", objects + " objetos inteiros", 30, gold, TextAnchor.MiddleCenter, new Rect(0f, 14f, 470f, 44f));
 
-        Dot(screen.transform, "Mira", 14f).color = new Color(1f, 1f, 1f, 0.85f);
+        Image dot = Dot(screen.transform, "Mira", 14f);
+        dot.color = new Color(1f, 1f, 1f, 0.85f);
+        RectTransform prompt = Panel(screen.transform, "Dica da mira", middle, new Vector2(0f, -70f), new Vector2(400f, 58f));
+        Text promptText = Label(prompt, "Texto da mira", "", 28, cream, TextAnchor.MiddleCenter, new Rect(0f, 0f, 400f, 58f));
+        prompt.gameObject.SetActive(false);
 
-        RectTransform hint = Panel(screen.transform, "Dica", bottom, new Vector2(0f, 60f), new Vector2(1240f, 84f));
-        Label(hint, "Texto", "WASD anda   •   Mouse olha   •   Segure o botão esquerdo para bater   •   R recomeça", 32, cream,
-              TextAnchor.MiddleCenter, new Rect(0f, 0f, 1240f, 84f));
+        RectTransform hint = Panel(screen.transform, "Dica", bottom, new Vector2(0f, 60f), new Vector2(1500f, 84f));
+        Label(hint, "Texto", "WASD anda   •   Botão esquerdo bate (pode segurar)   •   Botão direito pega e arremessa   •   R recomeça", 32, cream,
+              TextAnchor.MiddleCenter, new Rect(0f, 0f, 1500f, 84f));
 
         RectTransform message = Panel(screen.transform, "Aviso", bottom, new Vector2(0f, 168f), new Vector2(1160f, 88f));
         Text messageText = Label(message, "Texto do aviso", "", 38, gold, TextAnchor.MiddleCenter, new Rect(0f, 0f, 1160f, 88f));
@@ -1244,6 +1255,14 @@ public static class GameAssembler
         Set(hud, "speech", speech.gameObject);
         Set(hud, "speakerText", speaker);
         Set(hud, "speechText", speechText);
+
+        AimHud aim = screen.AddComponent<AimHud>();
+        Set(aim, "grab", player.GetComponent<PlayerGrab>());
+        Set(aim, "hud", hud);
+        Set(aim, "dot", dot);
+        Set(aim, "promptBox", prompt.gameObject);
+        Set(aim, "prompt", promptText);
+        Set(aim, "grabColor", gold);
         SetLayer(screen, 5);   // camada UI do Unity
         return hud;
     }
@@ -1549,6 +1568,9 @@ public static class GameAssembler
                 break;
             case float amount:
                 property.floatValue = amount;
+                break;
+            case bool flag:
+                property.boolValue = flag;
                 break;
             case Color color:
                 property.colorValue = color;

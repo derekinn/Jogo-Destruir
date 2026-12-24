@@ -12,6 +12,7 @@ public class Breakable : MonoBehaviour
     [SerializeField] int toughness = 2;
     [SerializeField] int price = 300;
     [SerializeField] Tool minTool = Tool.Hands;
+    [SerializeField] bool isLight;                               // dá para levantar e arremessar
 
     [Header("Quebra")]
     [SerializeField] GameObject brokenPrefab;
@@ -26,9 +27,10 @@ public class Breakable : MonoBehaviour
     public event System.Action<Breakable> Broken;
     public int Price => price;
     public Tool MinTool => minTool;
+    public bool IsLight => isLight;
     public bool IsBroken { get; private set; }
     public bool Locked { get; set; }            // blindagem do último ponto vital
-    public bool Carried { get; private set; }   // na mão do chefe, ou voando
+    public bool Carried { get; private set; }   // na mão de alguém, ou voando
 
     // Com alguma coisa em cima não dá para levantar
     public bool CanBePickedUp => !IsBroken && !Carried && System.Array.TrueForAll(itemsOnTop, item => item == null || item.Carried);
@@ -56,18 +58,16 @@ public class Breakable : MonoBehaviour
         return true;
     }
 
-    // O chefe pegou: não bate em mais nada nem segura mais nada. Devolve o espaço que o objeto ocupava.
-    public Bounds PickUp()
+    // Alguém pegou: não bate em mais nada nem segura mais nada
+    public void PickUp()
     {
         Carried = true;
         StopAllCoroutines();   // a tremidinha
         transform.localPosition = home;
 
-        Bounds area = Area();
-        ReleaseDebris(area);
+        ReleaseDebris(Area());
         foreach (Collider part in GetComponentsInChildren<Collider>()) part.enabled = false;
         if (TryGetComponent(out NavMeshObstacle obstacle)) obstacle.enabled = false;
-        return area;
     }
 
     // Quebra onde estiver, sem contar resistência
