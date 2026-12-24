@@ -1,0 +1,76 @@
+<!doctype html><meta charset=utf-8><style>
+@font-face{font-family:Baloo;src:url(/jogo/Fontes/Baloo2_700Bold.ttf)}
+*{margin:0;box-sizing:border-box}body{background:#000;overflow:hidden}#q{position:relative;width:1920px;height:1080px;overflow:hidden}canvas{display:block}
+</style><div id=q></div>
+<script type=importmap>{"imports":{"three":"/nm/three/build/three.module.js","three/addons/":"/nm/three/examples/jsm/","rapier":"/nm/@dimforge/rapier3d-compat/dist/rapier.mjs"}}</script>
+<script type=module>
+import * as T from 'three';import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';import {criaHud} from './hud.js';
+// tonemap Neutral + ajustes de cor do URP
+T.ShaderChunk.tonemapping_pars_fragment=T.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`
+vec3 ncurva(vec3 x){const float a=.2,b=.29,c=.24,d=.272,e=.02,f=.3;return ((x*(a*x+c*b)+d*e)/(x*(a*x+b)+d*f))-e/f;}
+vec3 lc(vec3 x){return .244161*log(5.555556*x+.047996)/log(10.)+.386036;}vec3 li(vec3 x){return (pow(vec3(10.),(x-.386036)/.244161)-.047996)/5.555556;}
+uniform vec2 tela;
+vec3 CustomToneMapping(vec3 color){color*=toneMappingExposure;vec2 d=abs(gl_FragCoord.xy/tela-.5)*.66;color*=pow(clamp(1.-dot(d,d),0.,1.),1.);
+ color=max(vec3(0),li((lc(color)-.4135884)*1.06+.4135884));float l=dot(color,vec3(.2126729,.7151522,.0721750));color=max(vec3(0),l+1.08*(color-l));
+ vec3 w=1./ncurva(vec3(5.3));return clamp(ncurva(color*w)*w,0.,1.);}`);
+T.ShaderChunk.lights_pars_begin+='\nuniform vec3 ambS,ambE,ambG;vec3 tri(vec3 n){float y=inverseTransformDirection(n,viewMatrix).y;return PI*(ambE+(ambS-ambG)*.5*y+((ambS+ambG)*.5-ambE)*y*y);}';
+T.ShaderChunk.lights_fragment_begin=T.ShaderChunk.lights_fragment_begin.replace('getAmbientLightIrradiance( ambientLightColor )','getAmbientLightIrradiance( ambientLightColor ) + tri(geometryNormal)');
+const cena=await (await fetch('/fake/'+(new URLSearchParams(location.search).get('cena')||'cena.json'))).json();
+const qs=new URLSearchParams(location.search),W=+(qs.get('w')||1920),H=W*9/16,r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(+(new URLSearchParams(location.search).get('dpr')||1));r.setSize(W,H);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;r.toneMapping=T.CustomToneMapping;r.toneMappingExposure=2**.25;document.querySelector('#q').prepend(r.domElement);
+const s=new T.Scene(),lin=c=>new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);s.background=lin(cena.camera.fundo);
+const P=v=>new T.Vector3(-v[0],v[1],v[2]),Q=q=>new T.Quaternion(q[0],-q[1],-q[2],q[3]);
+const tela={value:new T.Vector2(W*r.getPixelRatio(),H*r.getPixelRatio())};
+const [aS,aE,aG]=cena.ambiente.map(lin),amb={ambS:{value:aS},ambE:{value:aE},ambG:{value:aG}};const mats={};for(const [n,m] of Object.entries(cena.materiais)){const k=new T.MeshStandardMaterial({color:lin(m.cor),roughness:.7,metalness:0,shadowSide:T.FrontSide});if(m.cor[3]<1){k.transparent=true;k.opacity=m.cor[3];k.depthWrite=false;k.roughness=.15;}if(m.brilho){k.emissive=new T.Color(m.brilho[0],m.brilho[1],m.brilho[2]);}k.onBeforeCompile=sh=>{sh.uniforms.tela=tela;Object.assign(sh.uniforms,amb);};mats[n]=k;}
+const ld=new FBXLoader(),cache={};window.fbx=async n=>cache[n]??=await ld.loadAsync('/jogo/Modelos/'+n+'.fbx');
+window.malha=async(f,no)=>{const g=await fbx(f);let a;g.traverse(o=>{if(o.isMesh&&(o.name===no||!a))a=o.name===no?o:a??o});return a;};
+// chefe: malha com ossos, no clipe e no tempo em que o jogo esta (com a passagem de 0,15 s entre animacoes)
+const chefe={};window.poeChefe=async c=>{if(!c)return;if(!chefe.o){const g=await fbx('Chefe');chefe.o=g;g.traverse(o=>{if(o.isMesh){const ar=Array.isArray(o.material)?o.material:[o.material];const f=ar.filter(m=>!mats[m.name]);if(f.length)console.log('chefe sem material',f.map(m=>m.name));o.material=ar.map(m=>mats[m.name]??m);if(!Array.isArray(o.material)||o.material.length===1)o.material=o.material[0];o.castShadow=o.receiveShadow=true;o.frustumCulled=false;}});const cx=new T.Group();cx.add(g);chefe.g=cx;s.add(cx);chefe.m=new T.AnimationMixer(g);chefe.a={};for(const k of g.animations){const n=k.name.split('|').pop();chefe.a[n]=chefe.m.clipAction(k);}console.log('chefe:',Object.keys(chefe.a).join(' '));}
+ if(chefe.n!==undefined&&c.n!==chefe.n){chefe.de=chefe.cl;chefe.dt=chefe.t;}chefe.n=c.n;chefe.cl=c.clipe;chefe.t=c.t;chefe.g.position.copy(P(c.p));chefe.g.quaternion.copy(Q(c.q));const k=Math.min(1,c.desde/.15);chefe.m.stopAllAction();const liga=(n,t,w)=>{const a=chefe.a[n];a.reset();a.play();a.setEffectiveWeight(w);a.time=Math.min(t,a.getClip().duration-1e-4);};liga(c.clipe,c.t,chefe.de&&k<1?k:1);if(chefe.de&&k<1&&chefe.de!==c.clipe)liga(chefe.de,chefe.dt,1-k);chefe.m.update(0);};
+window.itens=[];
+for(const m of cena.malhas){const base=await malha(m.fbx,m.no);const nomes=(Array.isArray(base.material)?base.material:[base.material]).map(x=>x.name);const o=new T.Mesh(base.geometry,Array.isArray(base.material)?nomes.map(n=>mats[n]??mats.medio):mats[nomes[0]]);o.position.copy(P(m.p));o.quaternion.copy(Q(m.q));o.castShadow=m.sombra;o.receiveShadow=true;o.userData=m;s.add(o);itens.push(o);
+ const falta=nomes.filter(n=>!mats[n]);if(falta.length)console.log('material sem par',m.fbx,falta);}
+await poeChefe(cena.chefe);
+for(const l of cena.luzes){if(l.tipo==='Directional'){const d=new T.DirectionalLight(lin(l.cor),l.i*Math.PI);const v=P(l.d);d.position.set(0,1.5,0).addScaledVector(v,-30);d.target.position.set(0,1.5,0);s.add(d,d.target);d.castShadow=true;d.shadow.mapSize.set(4096,4096);const c=d.shadow.camera,R=+(qs.get('som')||11);c.left=c.bottom=-R;c.right=c.top=R;c.near=1;c.far=60;window.sol={d,v};d.shadow.normalBias=.02;d.shadow.radius=3;}
+ else if((window.pts??=[]).length<+(qs.get('luzes')||14)){const p=window['lamp'+(window.nl=(window.nl||0)+1)]=new T.PointLight(lin(l.cor),l.i*Math.PI,l.alcance,2);p.position.copy(P(l.p));s.add(p);pts.push(p);}}
+/* ambiente em tres cores: entra direto no shader */
+const cam=new T.PerspectiveCamera(cena.camera.fov,W/H,cena.camera.perto,150);
+// visao: posicao e direcao no espaco do Unity
+window.olha=(p,yaw,pitch)=>{const a=yaw*Math.PI/180,b=pitch*Math.PI/180;const d=[Math.sin(a)*Math.cos(b),-Math.sin(b),Math.cos(a)*Math.cos(b)];cam.position.copy(P(p));cam.up.set(0,1,0);cam.lookAt(cam.position.clone().add(P(d)));
+ // as maos acompanham a camera
+ cam.updateMatrixWorld();const c0=new T.Matrix4().compose(P(cena.camera.p),Q(cena.camera.q),new T.Vector3(1,1,1)).invert();const qy=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-a),qx=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),b);const novo=new T.Matrix4().compose(P(p),qy.multiply(qx),new T.Vector3(1,1,1));
+ for(const o of itens)if(o.userData.raiz==='Jogador'){const m0=new T.Matrix4().compose(P(o.userData.p),Q(o.userData.q),new T.Vector3(1,1,1));m0.premultiply(c0).premultiply(novo);m0.decompose(o.position,o.quaternion,o.scale);}};
+window.maos=n=>{for(const o of itens)if(o.userData.raiz==='Jogador')o.visible=n.includes(o.userData.fbx)};
+window.tira=f=>{for(const o of itens)if(f(o.userData))o.visible=false};
+window.telaJ=await criaHud(r,W,H,cena.tela.nos,cena.tela.estado,{vies:+(qs.get('vies')||0),tri:qs.get('tri')==='1'});window.comTela=true;
+window.hud=(txt={},vis={})=>{comTela=txt!==false;if(!comTela)return;telaJ.muda(cena.tela.estado);for(const [k,v] of Object.entries(vis))telaJ.mostra(k,v);for(const [k,v] of Object.entries(txt))telaJ.texto(k,v);};
+window.ajusta=({ceu,meio,chao,li,ly,ex,sol})=>{const h=x=>new T.Color('#'+x);if(ceu)amb.ambS.value=h(ceu);if(meio)amb.ambE.value=h(meio);if(chao)amb.ambG.value=h(chao);s.traverse(o=>{if(o.isPointLight){if(li)o.intensity=li*Math.PI;if(ly)o.position.y=ly;}if(o.isDirectionalLight&&sol)o.intensity=sol*Math.PI;});if(ex!==undefined)r.toneMappingExposure=2**ex;for(const m of Object.values(mats))m.needsUpdate=true;};window.T=T;window.s=s;window.cena=cena;window.mats=mats;window.P=P;window.Q=Q;window.exp=v=>r.toneMappingExposure=v;window.segue=()=>{const f=new T.Vector3();cam.getWorldDirection(f);const a=cam.position.clone().addScaledVector(f,6);a.y=1;sol.d.position.copy(a).addScaledVector(sol.v,-30);sol.d.target.position.copy(a);sol.d.target.updateMatrixWorld();const L=window.pts;if(L){const q=cam.position.clone().addScaledVector(f,3.5);const o=cena.luzes.filter(l=>l.tipo!=='Directional').map(l=>({l,k:P(l.p).distanceTo(q)})).sort((x,y)=>x.k-y.k);L.forEach((p,i)=>{const l=o[i].l;p.position.copy(P(l.p));p.color.copy(lin(l.cor));p.intensity=l.i*Math.PI;p.distance=l.alcance;});}};
+window.monta=async(op={})=>{const X=await (await import('/nm/physx-js-webidl/physx-js-webidl.mjs')).default();const V=X.PxTopLevelFunctions.prototype,ver=V.PHYSICS_VERSION,tol=new X.PxTolerancesScale(),f=V.CreateFoundation(ver,new X.PxDefaultAllocator(),new X.PxDefaultErrorCallback()),ph=V.CreatePhysics(ver,f,tol),v3=(x,y,z)=>new X.PxVec3(x,y,z);
+ const sd=new X.PxSceneDesc(tol);sd.gravity=v3(0,-9.81,0);sd.cpuDispatcher=V.DefaultCpuDispatcherCreate(0);sd.filterShader=V.DefaultFilterShader();const sc=ph.createScene(sd),mt=ph.createMaterial(.6,.6,0),fl=new X.PxShapeFlags(X.PxShapeFlagEnum.eSIMULATION_SHAPE|X.PxShapeFlagEnum.eSCENE_QUERY_SHAPE),ck=new X.PxCookingParams(tol),fd=new X.PxFilterData(1,1,0,0);
+ window.corpos=[];window.faces=0;const tf=(p,q)=>new X.PxTransform(v3(p.x,p.y,p.z),new X.PxQuat(q.x,q.y,q.z,q.w));
+ const forma=(b,geo,loc)=>{const h=ph.createShape(geo,mt,true,fl);h.setSimulationFilterData(fd);h.setContactOffset(.01);h.setRestOffset(0);if(loc)h.setLocalPose(loc);b.attachShape(h);};const I=new T.Quaternion();
+ const poeCorpo=window.poeCorpo=o=>{const m=o.userData;if(!m.col)return;const din=m.rb&&!m.rb.kin,b=din?ph.createRigidDynamic(tf(o.position,o.quaternion)):ph.createRigidStatic(tf(o.position,o.quaternion));
+  if(m.col==='casco'){const pa=o.geometry.attributes.position.array,av=new X.PxArray_PxVec3();for(let i=0;i<pa.length;i+=3){const v=v3(pa[i],pa[i+1],pa[i+2]);av.pushBack(v);X.destroy(v);}const d=new X.PxConvexMeshDesc();d.flags=new X.PxConvexFlags(X.PxConvexFlagEnum.eCOMPUTE_CONVEX);d.points.count=pa.length/3;d.points.stride=12;d.points.data=av.begin();const me=V.CreateConvexMesh(ck,d);if(!me||!X.getPointer(me)){console.log('CASCO FALHOU',m.nome);return;}faces=Math.max(faces,me.getNbPolygons());forma(b,new X.PxConvexMeshGeometry(me));}
+  else{const a=m.col.c,h=m.col.s;forma(b,new X.PxBoxGeometry(h[0]/2,h[1]/2,h[2]/2),tf({x:-a[0],y:a[1],z:a[2]},I));}
+  if(din){X.PxRigidBodyExt.prototype.setMassAndUpdateInertia(b,m.rb.m);b.setMaxAngularVelocity(7);b.setMaxDepenetrationVelocity(op.dep??2);b.setLinearDamping(m.rb.ld);b.setAngularDamping(m.rb.ad);b.setSolverIterationCounts(6,1);b.setLinearVelocity(v3(-m.rb.v[0],m.rb.v[1],m.rb.v[2]));b.setAngularVelocity(v3(m.rb.w[0],-m.rb.w[1],-m.rb.w[2]));
+   corpos.push({b:{linvel:()=>b.getLinearVelocity(),translation:()=>{const p=b.getGlobalPose().p;return {x:p.x,y:p.y,z:p.z}},rotation:()=>{const q=b.getGlobalPose().q;return {x:q.x,y:q.y,z:q.z,w:q.w}}},o,ini:o.position.clone()});}
+  sc.addActor(b);o.userData.ator=b;};window.tiraCorpo=o=>{const b=o.userData.ator;if(!b)return;sc.removeActor(b);b.release();o.userData.ator=null;corpos=corpos.filter(c=>c.o!==o);};for(const o of itens)poeCorpo(o);
+ for(const k of cena.caixas)if(k.camada===0){const b=ph.createRigidStatic(tf(P(k.c),Q(k.q)));forma(b,new X.PxBoxGeometry(k.s[0]/2,k.s[1]/2,k.s[2]/2));sc.addActor(b);}
+ // corpo do chefe: capsula que so ele move, como o Rigidbody kinematic do jogo. Mudar o transform no Unity e um teletransporte: aqui tambem
+ if(cena.chefe){const b=ph.createRigidDynamic(tf(P(cena.chefe.p).setY(.95),I));forma(b,new X.PxCapsuleGeometry(.35,.6),tf({x:0,y:0,z:0},new T.Quaternion(0,0,Math.SQRT1_2,Math.SQRT1_2)));b.setRigidBodyFlag(X.PxRigidBodyFlagEnum.eKINEMATIC,true);sc.addActor(b);window.andaChefe=c=>b.setGlobalPose(tf(P(c.p).setY(.95),I));}
+ window.mundo={step:(h=.02)=>{sc.simulate(h);sc.fetchResults(true);}};return corpos.length;};
+window.passa=(seg,medida)=>{const rel=[];const n=Math.round(seg/.02);for(let i=1;i<=n;i++){mundo.step();if(medida&&i%medida===0){let vm=0,q='',alto=0,rap=0,mov=0;for(const c of corpos){const v=c.b.linvel(),k=Math.hypot(v.x,v.y,v.z),t=c.b.translation();if(k>vm){vm=k;q=c.o.userData.nome;}if(k>5)rap++;if(k>.15)mov++;alto=Math.max(alto,t.y);}rel.push([+(i*.02).toFixed(2),+vm.toFixed(1),q,rap,mov,+alto.toFixed(2)]);}}
+ for(const c of corpos){const t=c.b.translation(),r=c.b.rotation();c.o.position.set(t.x,t.y,t.z);c.o.quaternion.set(r.x,r.y,r.z,r.w);}return rel;};
+window.longe=()=>{let d=0,q='',fora=[];for(const c of corpos){const t=c.o.position,k=Math.hypot(t.x-c.ini.x,t.z-c.ini.z);if(k>d){d=k;q=c.o.userData.nome;}if(Math.abs(t.x)>14.1||t.z>4.6||t.z<-14.6||t.y<-.1||t.y>3.1)fora.push(c.o.userData.nome);}return {maisLonge:+d.toFixed(2),q,fora};};
+window.filme=async()=>{const F=await (await fetch('/fake/filme.json')).json();await document.fonts.load('60px Baloo');await monta();const por={};itens.forEach((o,i)=>{por[i]=o;o.userData.jog=o.userData.raiz==='Jogador';});
+ const casa={};for(const o of itens)casa[o.uuid]=o.position.clone();
+ const cria=async m=>{const base=await malha(m.fbx,m.no);const ar=Array.isArray(base.material);const nomes=(ar?base.material:[base.material]).map(x=>x.name);const o=new T.Mesh(base.geometry,ar?nomes.map(n=>mats[n]):mats[nomes[0]]);if(nomes.some(n=>!mats[n]))console.log('sem material',m.fbx,nomes);o.position.copy(P(m.p));o.quaternion.copy(Q(m.q));o.castShadow=o.receiveShadow=true;o.userData=m;s.add(o);por[m.id]=o;poeCorpo(o);};
+ const v=q=>{const k=new T.Quaternion(...q);const f=new T.Vector3(0,0,1).applyQuaternion(k),u=new T.Vector3(0,1,0).applyQuaternion(k);return [[f.x,f.y,f.z],[u.x,u.y,u.z]];};
+ window.quadro=async(i,mostra=true)=>{const q=F.quadros[i];if(!q)return null;if(q.oculto)mostra=false;for(const id of q.some){const o=por[id];if(o){tiraCorpo(o);s.remove(o);}}for(const m of q.nasce)await cria(m);for(const [id,p] of q.mexe)por[id].position.copy(P(p));
+  for(const m of q.solta){const o=por[m.id];tiraCorpo(o);o.userData.rb=m.rb;poeCorpo(o);}for(const id of q.gela)if(por[id]){const o=por[id];tiraCorpo(o);o.userData.rb={...o.userData.rb,kin:true};poeCorpo(o);}
+  if(q.chefe&&window.andaChefe){const a=window.antC??q.chefe.p,z=q.chefe.p;andaChefe({p:[(a[0]+z[0])/2,0,(a[2]+z[2])/2]});mundo.step(1/60);andaChefe(q.chefe);window.antC=z;}else mundo.step(1/60);mundo.step(1/60);for(const c of corpos){const t=c.b.translation(),r=c.b.rotation();c.o.position.set(t.x,t.y,t.z);c.o.quaternion.set(r.x,r.y,r.z,r.w);}
+  for(const o of itens)if(o.userData.jog)o.visible=false;for(const [id,p,k] of q.maos){const o=por[id];o.visible=true;o.position.copy(P(p));o.quaternion.copy(Q(k));}
+  const [f,u]=v(q.cam[1]);cam.position.copy(P(q.cam[0]));cam.up.copy(P(u));cam.lookAt(cam.position.clone().add(P(f)));cam.updateMatrixWorld();if(q.chefe)await poeChefe(q.chefe);if(q.tela.length)telaJ.muda(q.tela);if(!mostra)return '';segue();r.render(s,cam);telaJ.desenha();return r.domElement.toDataURL('image/jpeg',.94);};
+ return F.quadros.map(q=>q.oculto);};
+window.desenha=()=>{segue();r.render(s,cam);if(comTela)telaJ.desenha();};
+maos(['Punho_direito','Punho_esquerdo']);olha(cena.camera.p,0,0);hud();desenha();window.pronto=true;
+</script>

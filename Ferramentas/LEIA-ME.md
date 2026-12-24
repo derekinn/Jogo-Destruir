@@ -1,0 +1,58 @@
+# Ferramentas do jogo
+
+Tudo o que está em `Assets/Jogo` foi feito com estes programas: modelos, sons, mapa e testes. **Para jogar, você não precisa de nada daqui.** A pasta fica fora de `Assets`, então o Unity nem olha para ela.
+
+| Pasta | O que faz |
+| --- | --- |
+| `vitais` | Cria os modelos 3D em Python, com o Blender: móveis, salas, mãos e o chefe |
+| `sons` | Cria os sons |
+| `mapa` | Desenha as imagens do mapa e confere se batem com as paredes |
+| `fake` | Um Unity de mentira, só com o que o jogo usa. Monta a empresa e joga partidas inteiras sem abrir o Unity |
+| `tc` | Confere os scripts contra as classes de verdade do Unity 6.7 |
+| `sim` | Desenha as cenas do teste no navegador, em foto ou vídeo |
+
+## O que instalar
+
+Foi tudo feito no Linux.
+
+```
+sudo apt install dotnet-sdk-8.0 ffmpeg
+pip install bpy==5.3.1 numpy scipy pillow scikit-image
+cd sim && npm install && npm install --no-save playwright && npx playwright install chromium
+```
+
+## Testar
+
+```
+fake/compila.sh        # compila o jogo e os testes
+fake/roda.sh           # roda tudo, uns 20 segundos
+fake/roda.sh chefe     # só o chefe
+tc/confere.sh          # confere os tipos; na primeira vez baixa o código de referência do Unity
+```
+
+Com `V=1` antes, o `roda.sh` mostra cada verificação. O código de referência do Unity é só para consulta: fica em `tc/ref`, que não vai para o repositório, e nada dele pode ser copiado para o jogo.
+
+## Ver uma cena
+
+```
+python3 sim/serve.py &
+cd fake && dotnet bin/teste.dll foto q.json 2.5 -6.3 0 -2     # arquivo, x, z, giro e inclinação
+cd ../sim && ./tira.sh q.json saida.png "&som=10"
+```
+
+Para vídeo, `dotnet bin/teste.dll filme chefe` grava a partida, `node filme.js 0 200 quadros` desenha os quadros e `python3 som.py som.wav` mistura o som.
+
+## Mudar um modelo
+
+```
+python3 vitais/gera2.py saida quadro,sofa       # refaz só estes dois; os do administrativo saem do catalogo.py
+python3 vitais/andar.py saida                   # refaz as salas
+python3 vitais/gera_chefe.py saida && python3 vitais/anima.py saida saida/Chefe.fbx
+python3 vitais/confere_chefe.py saida/Chefe.fbx
+python3 vitais/avesso.py saida/*.fbx            # procura faces viradas para dentro
+python3 vitais/malhas.py                        # depois de copiar para Assets/Jogo/Modelos
+```
+
+A frente dos modelos é -Y no Blender e +Z no Unity. O nome de cada material é a cor dele, e o montador cria o material a partir do nome.
+
+Antes de um commit, procure `/home/` dentro dos FBX: o Blender guarda ali o caminho da pasta de quem exportou.

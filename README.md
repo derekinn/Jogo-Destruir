@@ -87,3 +87,7 @@ Ele desvia do que está no chão. Quando um móvel ou uma porta quebra, o caminh
 | `Ajustes` | Criada pelo montador: visual da câmera, animações do chefe e o chão por onde ele anda |
 
 "Montar empresa" pode rodar de novo, mas refaz os prefabs e a cena: o que você mudou neles se perde. Só os materiais ficam. Faça um commit antes.
+
+## Como o jogo é feito
+
+Os programas que criam os modelos, os sons e o mapa, e os que testam o jogo, estão em [`Ferramentas`](Ferramentas/LEIA-ME.md). Para jogar, você não precisa deles.

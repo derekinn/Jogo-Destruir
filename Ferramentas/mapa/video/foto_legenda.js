@@ -1,0 +1,1 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1080,height:636}});await p.goto('http://127.0.0.1:8123/legenda.html');await p.evaluate(()=>document.fonts.load('46px Baloo'));await p.waitForTimeout(400);await p.screenshot({path:process.argv[2],omitBackground:true});await b.close();})();

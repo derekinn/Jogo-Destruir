@@ -1,0 +1,13 @@
+# sons novos: vidro, porta e chave (mesma receita dos primeiros)
+src=open(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)),'sons.py')).read().split("for v in(1,2,3):")[0]; exec(src)
+for v in(1,2,3):
+    y=np.zeros(n(1.35)); poe(y,ruido(.12,.008,2500,14000),0,.9); poe(y,baque(260,120,.12,.02),0,.3)
+    for k in range(70): f=rng.uniform(2800,11500); poe(y,modos(.5,[f,f*rng.uniform(1.25,1.6),f*rng.uniform(1.7,2.1)],[rng.uniform(.02,.14)]*3,[1,.55,.3]),abs(rng.normal(0,.045)),.12*rng.uniform(.3,1))
+    cacos(y,.09,1.25,30,3600,.32,dec=.05,ruid=.08,k=4); salva(f'quebra_vidro_{v}',y,.8,.12)
+y=np.zeros(n(.5))
+for em,g in((0,1),(.13,.8),(.24,.9)): poe(y,toc(420,3.4,.03,ruid=.35),em,.6*g); poe(y,baque(170,90,.12,.03),em,.5*g); poe(y,modos(.2,[1350,2210,3380],[.05,.035,.02],[.5,.4,.3]),em,.35*g)
+salva('porta_trancada',y,.7,.08)
+y=np.zeros(n(1.1)); poe(y,toc(900,3,.02,ruid=.4),0,.7); T=t(.7); f=210+60*np.sin(2*np.pi*1.3*T)+rng.standard_normal(len(T)).cumsum()*.02; poe(y,filt(np.sign(np.sin(2*np.pi*np.cumsum(f)/SR))*np.sin(np.pi*T/.7)**2,300,2400),.1,.12); poe(y,baque(120,70,.2,.05),.86,.6); poe(y,ruido(.08,.012,200,2200),.86,.5); salva('porta_abre',y,.6,.1)
+y=np.zeros(n(.9))
+for k,em in enumerate((0,.06,.11,.2,.27,.4)): f=rng.uniform(3200,5200); poe(y,modos(.4,[f,f*1.47,f*2.09],[.09,.06,.04],[1,.6,.4]),em,.5*(.9**k))
+salva('chave',y,.5,.1)

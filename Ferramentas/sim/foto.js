@@ -1,0 +1,4 @@
+// node foto.js saida.png "codigo js da vista" [...]
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:1920,height:1080}});p.on('console',m=>{const t=m.text();if(!/GPU stall|GL Driver/.test(t))console.log('>',t)});p.on('pageerror',e=>console.log('ERRO',e.message));
+await p.goto('http://127.0.0.1:8123/'+(process.env.PAG||'cena.html')+(process.env.Q||''));await p.waitForFunction('window.pronto',null,{timeout:120000});
+const a=process.argv.slice(2);for(let i=0;i<a.length;i+=2){const v=await p.evaluate(async c=>{const f=new Function('return (async()=>{'+c+'})()');const v=await f();desenha();return v},a[i+1]);if(v!==undefined)console.log(JSON.stringify(v));await p.waitForTimeout(150);await p.screenshot({path:a[i]});}await b.close();})();

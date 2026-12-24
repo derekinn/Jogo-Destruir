@@ -1,0 +1,24 @@
+<!doctype html><meta charset=utf-8><style>*{margin:0}body{background:#000;overflow:hidden}</style>
+<script type=importmap>{"imports":{"three":"/nm/three/build/three.module.js","three/addons/":"/nm/three/examples/jsm/"}}</script>
+<script type=module>
+import * as T from 'three';import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
+// tonemap Neutral + ajustes de cor do URP
+T.ShaderChunk.tonemapping_pars_fragment=T.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`
+vec3 ncurva(vec3 x){const float a=.2,b=.29,c=.24,d=.272,e=.02,f=.3;return ((x*(a*x+c*b)+d*e)/(x*(a*x+b)+d*f))-e/f;}
+vec3 lc(vec3 x){return .244161*log(5.555556*x+.047996)/log(10.)+.386036;}vec3 li(vec3 x){return (pow(vec3(10.),(x-.386036)/.244161)-.047996)/5.555556;}
+uniform vec2 tela;
+vec3 CustomToneMapping(vec3 color){color*=toneMappingExposure;vec2 d=abs(gl_FragCoord.xy/tela-.5)*.66;color*=pow(clamp(1.-dot(d,d),0.,1.),1.);
+ color=max(vec3(0),li((lc(color)-.4135884)*1.06+.4135884));float l=dot(color,vec3(.2126729,.7151522,.0721750));color=max(vec3(0),l+1.08*(color-l));
+ vec3 w=1./ncurva(vec3(5.3));return clamp(ncurva(color*w)*w,0.,1.);}`);
+T.ShaderChunk.lights_pars_begin+='\nuniform vec3 ambS,ambE,ambG;vec3 tri(vec3 n){float y=inverseTransformDirection(n,viewMatrix).y;return PI*(ambE+(ambS-ambG)*.5*y+((ambS+ambG)*.5-ambE)*y*y);}';
+T.ShaderChunk.lights_fragment_begin=T.ShaderChunk.lights_fragment_begin.replace('getAmbientLightIrradiance( ambientLightColor )','getAmbientLightIrradiance( ambientLightColor ) + tri(geometryNormal)');
+
+const W=1920,H=1080,r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;r.toneMapping=T.CustomToneMapping;r.toneMappingExposure=2**.25;document.body.append(r.domElement);
+window.chao0=0;const s=new T.Scene(),h=x=>new T.Color('#'+x);s.background=h('E3D3B4');const amb={ambS:{value:h('C4CCD2')},ambE:{value:h('C2B7A4')},ambG:{value:h('B0A698')}},tela={value:new T.Vector2(W,H)};
+const C=await (await fetch('cores.json')).json(),mats={},ALFA={vidro:.3,agua:.62};
+window.mat=n=>{if(mats[n])return mats[n];const luz=n.endsWith('_luz'),k=luz?n.slice(0,-4):n,c=h(C[k]??k);const m=new T.MeshStandardMaterial({color:luz?c.clone().multiplyScalar(.05):c,roughness:.7,metalness:0,shadowSide:T.FrontSide});if(luz){m.emissive=c;m.emissiveIntensity=.8;}if(ALFA[n]){m.transparent=true;m.opacity=ALFA[n];m.depthWrite=false;m.roughness=.2;}m.onBeforeCompile=x=>{x.uniforms.tela=tela;Object.assign(x.uniforms,amb);};return mats[n]=m;};
+const ld=new FBXLoader();window.poe=async(url,x,y,z,ry=0,exp=0)=>{const g=await ld.loadAsync(url);g.traverse(o=>{if(!o.isMesh)return;const a=Array.isArray(o.material);const nm=(a?o.material:[o.material]).map(m=>m.name);o.material=a?nm.map(mat):mat(nm[0]);o.castShadow=!nm.includes('vidro');o.receiveShadow=true;});if(exp){const c=new T.Box3().setFromObject(g).getCenter(new T.Vector3());c.y=0;for(const o of g.children.length===1&&!g.children[0].isMesh?g.children[0].children:g.children){if(o.name.startsWith('Fixo'))continue;const d=o.position.clone().sub(c);o.position.add(d.multiplyScalar(exp));}}g.position.set(x,y,z);g.rotation.y=ry;s.add(g);return g;};
+const chao=new T.Mesh(new T.PlaneGeometry(60,60),mat('piso'));chao.rotation.x=-Math.PI/2;chao.receiveShadow=true;s.add(chao);
+const d=new T.DirectionalLight(h('FFE0B0'),2.2*Math.PI);d.position.set(-5,9,8);d.castShadow=true;d.shadow.mapSize.set(4096,4096);Object.assign(d.shadow.camera,{left:-10,right:10,top:10,bottom:-10,far:40});d.shadow.normalBias=.02;s.add(d);
+const cam=new T.PerspectiveCamera(30,W/H,.1,100);window.olha=(p,a)=>{cam.position.set(...p);cam.lookAt(...a);};window.desenha=()=>r.render(s,cam);window.limpa=()=>{for(const o of [...s.children])if(o!==chao&&o!==d)s.remove(o)};Object.assign(window,{chao,d,s,cam,h,T,mat,mats});window.pronto=true;
+</script>

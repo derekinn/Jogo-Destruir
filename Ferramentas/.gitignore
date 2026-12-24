@@ -1,0 +1,13 @@
+# baixado ou gerado por estas ferramentas
+node_modules
+bin
+ref
+proj
+__pycache__
+fake/*.json
+!fake/modelos.json
+*.blend
+*.blend1
+vitais/adm
+vitais/maos
+vitais/*.png
