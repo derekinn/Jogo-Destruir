@@ -24,7 +24,7 @@ public class GameHud : MonoBehaviour
     [SerializeField] GameObject speech;
     [SerializeField] Text speakerText, speechText;
 
-    const float RestartHold = 1.5f;   // segundos segurando o R, que também recarrega o revólver
+    const float RestartHold = 1.5f;   // segundos segurando o R, que também recarrega a pistola
     static readonly CultureInfo Brazil = new CultureInfo("pt-BR");
     InputAction restart;
     float restartHeld;

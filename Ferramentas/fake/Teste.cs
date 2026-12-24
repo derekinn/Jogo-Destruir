@@ -227,7 +227,7 @@ static partial class Teste{
   foreach(var f in Malhas()){var r=f.GetComponent<MeshRenderer>();var t=f.transform;string dono="";for(var p=t;p is not null;p=p.parent)if(p.parent is null)dono=p.name;foreach(var m in r.mats)mats[m.name]=m;
    it.Add($"{{\"fbx\":{S(f.sharedMesh.arquivo)},\"no\":{S(f.sharedMesh.name)},\"nome\":{S(f.name)},\"raiz\":{S(dono)},\"p\":{V(t.position)},\"q\":{Q(t.rotation)},\"mats\":[{string.Join(",",r.mats.Select(m=>S(m.name)))}],\"sombra\":{(r.shadowCastingMode==UnityEngine.Rendering.ShadowCastingMode.On?"true":"false")},\"camada\":{f.gameObject.layer},\"ativo\":{(f.gameObject.activeInHierarchy?"true":"false")},\"rb\":{Rb(f)},\"col\":{Col(f)}}}");}
   foreach(var (k,o) in AssetDatabase.db)if(k.StartsWith(Raiz+"/Materiais/")&&!mats.ContainsKey(o.name))mats[o.name]=(Material)o;foreach(var m in Vivos())mats[m.name]=m;
-  sb.Append(string.Join(",",it)).Append("],\"materiais\":{").Append(string.Join(",",mats.Select(m=>$"{S(m.Key)}:{{\"cor\":{C((Color)m.Value.p["_BaseColor"])},\"brilho\":{(m.Value.p.TryGetValue("_EmissionColor",out var e)?C((Color)e):"null")}}}")));
+  sb.Append(string.Join(",",it)).Append("],\"materiais\":{").Append(string.Join(",",mats.Select(m=>$"{S(m.Key)}:{{\"cor\":{C((Color)m.Value.p["_BaseColor"])},\"liso\":{N((float)m.Value.p["_Smoothness"])},\"brilho\":{(m.Value.p.TryGetValue("_EmissionColor",out var e)?C((Color)e):"null")}}}")));
   sb.Append("},\"luzes\":[").Append(string.Join(",",Todos<Light>().Select(l=>$"{{\"tipo\":\"{l.type}\",\"cor\":{C(l.color)},\"i\":{N(l.enabled&&l.gameObject.activeInHierarchy?l.intensity:0)},\"alcance\":{N(l.range)},\"p\":{V(l.transform.position)},\"d\":{V(l.transform.forward)}}}")));
   var cam=Camera.main;sb.Append($"],\"camera\":{{\"p\":{V(cam.transform.position)},\"q\":{Q(cam.transform.rotation)},\"fov\":{N(cam.fieldOfView)},\"perto\":{N(cam.nearClipPlane)},\"fundo\":{C(cam.backgroundColor)}}},\"ambiente\":[{C(RenderSettings.ambientSkyColor)},{C(RenderSettings.ambientEquatorColor)},{C(RenderSettings.ambientGroundColor)}],\"tela\":{TelaFixa()},\"nada\":[");
   sb.Append("],\"caixas\":[").Append(string.Join(",",Physics.Todos().OfType<BoxCollider>().Where(b=>!b.isTrigger).Select(b=>$"{{\"nome\":{S(b.name)},\"c\":{V(b.transform.TransformPoint(b.center))},\"q\":{Q(b.transform.rotation)},\"s\":{V(b.size)},\"camada\":{b.gameObject.layer}}}")));
@@ -239,7 +239,7 @@ static partial class Teste{
  static string ChefeJson(){var b=Todos<BossBrain>().FirstOrDefault();if(b==null)return "null";var a=Campo<Animator>(b,"animator");var h=a.historia;return $"{{\"p\":{V(a.transform.position)},\"q\":{Q(a.transform.rotation)},\"clipe\":{S(a.estado??"Parado")},\"t\":{N(a.tempo)},\"n\":{h.Count},\"desde\":{N(h.Count>0?Time.time-h[^1].Item1:9)}}}";}
  // ---------- filme: o jogo de verdade rodando com um jogador ensaiado
  static Dictionary<GameObject,int> ids=new();static int Id(GameObject g){if(!ids.TryGetValue(g,out int i))ids[g]=i=ids.Count;return i;}
- static void Filme(string arq,bool mapa=false,bool comChefe=false,bool chegada=false,bool defesa=false,bool luta=false,bool armas=false,bool raiva=false,bool provas=false){ZeraMapa();CharacterController.corpo=raiva;
+ static void Filme(string arq,bool mapa=false,bool comChefe=false,bool chegada=false,bool defesa=false,bool luta=false,bool armas=false,bool raiva=false,bool provas=false,bool pistola=false){ZeraMapa();CharacterController.corpo=raiva;
   Harness.Abre(5);ids.Clear();Harness.Quadro();if(mapa){Um<PlayerAttack>().PickUp(Tool.Sledgehammer);Um<GameHud>().Say("Destrua os três pontos vitais: servidor, gerador e cofre",6f);Harness.Quadro();}AudioSource.lista.Clear();var pc=Um<PlayerController>();var at=Um<PlayerAttack>();var hud=Um<GameHud>();var cam=Camera.main.transform;
   Exporta(Aqui+"filme_cena.json");Harness.jogando=true;var malhas=Malhas();foreach(var m in malhas)Id(m.gameObject);
   var pos=new Dictionary<GameObject,(Vector3,Quaternion)>();foreach(var m in malhas)pos[m.gameObject]=(m.transform.position,m.transform.rotation);var fis=Todos<Rigidbody>().ToDictionary(r=>r.gameObject,r=>!r.isKinematic);
@@ -248,7 +248,7 @@ static partial class Teste{
   void Grava(){par=!par;if(!par)return;string l=LuzJson(),nl=l==luz?"null":l;luz=l;if(!oculto)foreach(var s in Todos<AudioSource>())if(s.isPlaying){var k=(s,s.desde);if(!fontes.ContainsKey(k))fontes[k]=(vis,Time.time-s.desde,new());fontes[k].vols.Add(N(s.volume));}var agora=Malhas();var conj=agora.Select(m=>m.gameObject).ToHashSet();
    string some=string.Join(",",pos.Keys.Where(g=>!conj.Contains(g)).Select(g=>Id(g)));foreach(var g in pos.Keys.Where(g=>!conj.Contains(g)).ToArray()){pos.Remove(g);fis.Remove(g);}
    var nasce=new List<string>();var mexe=new List<string>();var segura=new List<string>();var solta=new List<string>();var gela=new List<string>();var maos=new List<string>();
-   foreach(var m in agora){var g=m.gameObject;var p=(m.transform.position,m.transform.rotation);var r=g.GetComponent<Rigidbody>();bool jog=g.layer==GameLayers.Player;
+   foreach(var m in agora){var g=m.gameObject;var p=(m.transform.position,m.transform.rotation);var r=g.GetComponent<Rigidbody>();bool jog=g.layer==GameLayers.Player&&g.transform.GetComponentInParent<PlayerController>()!=null;
     if(jog){if(g.activeInHierarchy)maos.Add($"[{Id(g)},{V(p.Item1)},{Q(p.Item2)}]");continue;}
     if(!pos.ContainsKey(g)){nasce.Add($"{{\"id\":{Id(g)},\"fbx\":{S(m.sharedMesh.arquivo)},\"no\":{S(m.sharedMesh.name)},\"nome\":{S(g.name)},\"raiz\":\"\",\"p\":{V(p.Item1)},\"q\":{Q(p.Item2)},\"sombra\":true,\"rb\":{Rb(m)},\"col\":{Col(m)}}}");pos[g]=p;fis[g]=r!=null;continue;}
     var a=pos[g];if((a.Item1-p.Item1).magnitude>1e-5f||Quaternion.Angle(a.Item2,p.Item2)>.05f){mexe.Add($"[{Id(g)},{V(p.Item1)},{Q(p.Item2)}]");pos[g]=p;}if(NaMao(m.transform)&&naMao.Add(g))segura.Add(Id(g).ToString());
@@ -291,6 +291,17 @@ static partial class Teste{
    oculto=true;Enche();var pa=Acha("Porta_aco").transform.position;Corta(new Vector3(pa.x,0,-7),new Vector3(pa.x,1.4f,0));for(int i=0;i<5;i++)Quadro(new Vector3(pa.x,1.4f,0),null,false);oculto=false;Corre(new Vector3(pa.x-.9f,1.4f,0),30,50);
    // 3. o chefe de guarda
    oculto=true;foreach(var x in new[]{"Servidor","Gerador"})Quebra(Acha(x));foreach(var x in Portas3)if(Todos<Breakable>().Any(b=>b.name==x))Quebra(Acha(x));at.PickUp(Tool.Sledgehammer);Corta(new Vector3(4.6f,0,-9.4f),new Vector3(4.6f,1.4f,-7));n=0;while((!bb.OnGuard||Campo<GameObject>(hud,"speech").activeSelf)&&n++<3600)Quadro(new Vector3(4.6f,1.4f,-7),null,false);Enche();Vector3 R4(float y=1.3f)=>bb.transform.position+Vector3.up*y;Corta(new Vector3(10.1f,0,-5.6f),R4());for(int i=0;i<4;i++)Quadro(R4(),null,false);oculto=false;Corre(R4(),34,20,()=>R4(.5f));if(!bh.IsStunned)throw new Exception("filme: ele nao caiu");var cf=B("Cofre",10,2.4f);Mira(pc,cf,Alcance(pc),out var pk,out var dk,true);Vai(pk,pk+Vector3.up*1.65f+dk*1.6f,70,.1f);for(int i=0;i<75;i++)Quadro(pk+Vector3.up*1.65f+dk*1.6f,null,true);
+  }else if(pistola){var arma=Arma();var bb=Um<BossBrain>();var bh=Um<BossHealth>();int n;
+   void Tiro(Vector3 alvo,int mira,int depois){for(int i=0;i<mira;i++)Quadro(alvo,null,false);InputAction.novos.Add("Bater");for(int i=0;i<depois;i++)Quadro(alvo,null,false);}
+   Vector3 Meio(Breakable x)=>x.GetComponent<BoxCollider>().bounds.center;
+   // 1. sala do cofre: tira a pistola da parede e olha para ela na mao
+   oculto=true;Quebra(Acha("Porta_aco"));arma.AddBullets(21);for(int i=0;i<230;i++)Quadro(new Vector3(-10,1.3f,-4.6f),null,false);var pla=new Vector3(6.35f,1.55f,-2);Corta(new Vector3(9.4f,0,-2.5f),pla);for(int i=0;i<4;i++)Quadro(pla,null,false);oculto=false;Para(pla,26);n=0;while(!arma.Owned&&n++<200)Quadro(pla,new Vector3(6.9f,0,-2),false);
+   for(int i=0;i<46;i++)Quadro(new Vector3(6.3f,1.9f,1),new Vector3(8f,0,-2.6f),false);var qd=B("Quadro",6.3f,1);Vai(new Vector3(8.6f,0,-2.4f),Meio(qd),60);Tiro(Meio(qd),14,34);var q2=B("Quadro",14,1);Tiro(Meio(q2),56,34);
+   // 2. do corredor: esvazia o pente nos servidores, o ferrolho trava e ele recarrega
+   oculto=true;var sv=B("Servidor",-10,2);Corta(new Vector3(-9.2f,0,-6.9f),Meio(sv));for(int i=0;i<30;i++)Quadro(Meio(sv),null,false);oculto=false;for(int k=0;k<5;k++)Tiro(Meio(sv)+new Vector3(k%2*.24f-.12f,.16f*(k%3),0),k==0?12:3,29);for(int i=0;i<128;i++)Quadro(Meio(sv),null,false);
+   {var c=Todos<GunScrap>().Where(x=>x.gameObject.activeInHierarchy).OrderBy(x=>Plano(x.transform.position-pc.transform.position)).Skip(2).First().transform.position;for(int i=0;i<70;i++)Quadro(c,null,false);}
+   // 3. o chefe: tres tiros e ele cai
+   oculto=true;Quebra(B("Gerador",-10,-11.6f));if(!sv.morto)Quebra(sv);n=0;while((!bb.OnGuard||Campo<GameObject>(hud,"speech").activeSelf)&&n++<3600)Quadro(new Vector3(-10,1.3f,-4.6f),null,false);Vector3 R(float y=1.3f)=>bb.transform.position+Vector3.up*y;Corta(new Vector3(10,0,-3.4f),R());for(int i=0;i<4;i++)Quadro(R(),null,false);oculto=false;for(int k=0;k<3;k++)Tiro(R(),k==0?22:4,30);for(int i=0;i<80;i++)Quadro(R(bh.IsStunned?.4f:1.2f),null,false);Console.WriteLine($"    chefe caido: {bh.IsStunned}, balas {arma.Loaded} / {arma.Spare}");
   }else if(armas){var gr=Um<PlayerGrab>();var arma=Arma();var bb=Um<BossBrain>();var bh=Um<BossHealth>();int n;
    void Clica(string bt,Vector3? olhar,Vector3? ir=null){InputAction.novos.Add(bt);Quadro(olhar,ir,false);}
    // anda ate o objeto, pega, mira no alvo e arremessa
@@ -304,7 +315,7 @@ static partial class Teste{
    var cad=Todos<Breakable>().Where(x=>x.name=="Cadeira"&&x.transform.position.z>-4.5f).OrderBy(x=>Plano(x.transform.position-pc.transform.position)).First();var pc1=Perto2(cad,1.5f);Corta(pc1+(pc1-cad.transform.position).normalized*.0f,cad.transform.position+Vector3.up*.7f);for(int i=0;i<3;i++)Quadro(cad.transform.position+Vector3.up*.7f,null,false);oculto=false;Para(cad.transform.position+Vector3.up*.7f,24);Pega2(cad,pc1);var tv=Todos<Breakable>().Where(x=>x.name=="Computador"&&x!=cad&&!x.morto&&x.transform.position.z>-4.5f).OrderByDescending(x=>Plano(x.transform.position-pc.transform.position)).First();Joga2(Meio2(tv),34,40);
    // 2. corredor: um objeto na porta de vidro do servidor
    oculto=true;var pl=Todos<Breakable>().Where(x=>x.IsLight&&x.CanBePickedUp&&x.name=="Cadeira").OrderBy(x=>Plano(x.transform.position-pc.transform.position)).First();{var q=Perto2(pl,1.4f);Corta(q,pl.transform.position+Vector3.up*.6f);Pega2(pl,q);}Corta(new Vector3(-7.2f,0,-6.4f),new Vector3(-10,1.3f,-4.6f));for(int i=0;i<4;i++)Quadro(new Vector3(-10,1.3f,-4.6f),null,false);oculto=false;Vai(new Vector3(-9.7f,0,-7f),new Vector3(-10,1.3f,-4.6f),110);Joga2(new Vector3(-10,1.25f,-4.6f),10,46);
-   // 3. sala do cofre: o revolver na parede
+   // 3. sala do cofre: a pistola na parede
    oculto=true;Quebra(Acha("Porta_aco"));arma.AddBullets(12);for(int i=0;i<230;i++)Quadro(new Vector3(-10,1.3f,-4.6f),null,false);var pla=new Vector3(6.35f,1.55f,-2);Corta(new Vector3(9.6f,0,-2.6f),pla);for(int i=0;i<4;i++)Quadro(pla,null,false);oculto=false;Para(pla,16);n=0;while(!arma.Owned&&n++<200)Quadro(pla,new Vector3(6.9f,0,-2),false);for(int i=0;i<30;i++)Quadro(new Vector3(6.3f,1.9f,1),new Vector3(8f,0,-2.6f),false);
    var qd=B("Quadro",6.3f,1);Vai(new Vector3(8.6f,0,-2.4f),Meio2(qd),60);Tiro2(Meio2(qd),16,26);var q2=B("Quadro",14,1);Tiro2(Meio2(q2),60,24);
    // 4. do corredor, pela porta quebrada: racks do servidor; recarrega
@@ -392,7 +403,7 @@ static partial class Teste{
   Console.WriteLine($"  prefabs {Conta("Prefabs")}, materiais {Conta("Materiais")}; build: {string.Join(", ",EditorBuildSettings.scenes.Select(s=>s.path))}; luzes {Todos<Light>().Count}; objetos {Mundo.raizes.Sum(r=>r.GetComponentsInChildren<Transform>(true).Length)}");
   var ur=(UnityEngine.Rendering.Universal.UniversalRendererData)((UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline).rendererDataList[0];Ok(ur.renderingMode==UnityEngine.Rendering.Universal.RenderingMode.ForwardPlus,"muitas luzes ligadas");
   Ok(Debug.erros==0,"nenhum campo faltando no montador");foreach(var p in Harness.problemas.Distinct().Where(p=>!p.EndsWith("[vazio]")).Take(12))Console.WriteLine("  ref "+p);var ng=Harness.problemas.Count(p=>p.StartsWith("NAO GRAVADO"));Ok(ng==0,$"mudancas que o Unity descartaria ao salvar: {ng}");Ok(!Harness.problemas.Any(p=>p.StartsWith("PERDE")),"nenhuma referencia se perde");
-  if(!(a.Length>1&&(a[0]=="chefe"||a[0] is "chegada" or "luta" or "arremesso" or "revolver" or "raiva" or "provas"||a[0].StartsWith("defesa"))))Exporta(Aqui+"cena.json");if(a.Length>0&&a[0]=="cena")return falhas;
+  if(!(a.Length>1&&(a[0]=="chefe"||a[0] is "chegada" or "luta" or "arremesso" or "pistola" or "raiva" or "provas"||a[0].StartsWith("defesa"))))Exporta(Aqui+"cena.json");if(a.Length>0&&a[0]=="cena")return falhas;
   // foto arquivo x z yaw pitch [quebrar,nomes] [opcoes do mapa: gira centro zoom]
   if(a.Length>0&&a[0]=="foto"){var I=CultureInfo.InvariantCulture;Harness.Abre(3);Harness.Quadro();var pj=Um<PlayerController>();if(a.Length>6&&a[6]!="-")foreach(var nome in a[6].Split(','))foreach(var b in Todos<Breakable>().Where(b=>b.name==nome))if(!b.IsBroken)Quebra(b);if(a.Length>7){var mm=Um<Minimap>();Poe(mm,"rotate",a[7]=="1");Poe(mm,"keepPlayerCentered",a[8]=="1");Poe(mm,"zoom",float.Parse(a[9],I));}
    pj.transform.position=new Vector3(float.Parse(a[2],I),0,float.Parse(a[3],I));pj.transform.rotation=Quaternion.Euler(0,float.Parse(a[4],I),0);Poe(pj,"pitch",float.Parse(a[5],I));for(int i=0;i<20;i++)Harness.Quadro();Exporta(Aqui+""+a[1]);return falhas;}
@@ -404,15 +415,15 @@ static partial class Teste{
   if(a.Length>0&&a[0]=="provas"){foreach(var p in a.Length>1?new[]{a[1]}:new[]{"pasta","finais","sorteio0","sorteio1","partida"})ProvasT(p);Console.WriteLine(falhas==0?"PROVAS CERTAS":"FALHAS: "+falhas);return falhas;}
   if(a.Length>0&&a[0]=="provas-foto"){FotosProvas();return falhas;}
   if(a.Length>0&&a[0]=="raiva-foto"){CharacterController.corpo=true;FotosRaiva();return falhas;}
-  if(a.Length>0&&a[0]=="revolver"){foreach(var p in a.Length>1?new[]{a[1]}:new[]{"pega","tiro","chefe"})Revolver(p);Console.WriteLine(falhas==0?"REVOLVER CERTO":"FALHAS: "+falhas);return falhas;}
-  if(a.Length>0&&a[0]=="revolver-foto"){FotosRevolver();return falhas;}
+  if(a.Length>0&&a[0]=="pistola"){foreach(var p in a.Length>1?new[]{a[1]}:new[]{"pega","partes","tiro","chefe"})Pistola(p);Console.WriteLine(falhas==0?"PISTOLA CERTA":"FALHAS: "+falhas);return falhas;}
+  if(a.Length>0&&a[0]=="pistola-foto"){FotosPistola();return falhas;}
   if(a.Length>0&&a[0]=="arremesso-foto"){FotosArremesso();return falhas;}
   if(a.Length>0&&a[0]=="luta-foto"){FotosLuta();return falhas;}
   if(a.Length>0&&a[0]=="luta"){foreach(var p in a.Length>1?new[]{a[1]}:new[]{"0","1","2","cantos40","cantos50","fuga","desmaio","tres"})Luta(p);Console.WriteLine(falhas==0?"LUTA CERTA":"FALHAS: "+falhas);return falhas;}
   if(a.Length>0&&a[0]=="chefe-foto"){FotosChefe();return falhas;}
   if(a.Length>0&&a[0]=="defesa-foto"){FotosDefesa();return falhas;}
 
-  if(a.Length>0&&a[0]=="filme"){Filme(Aqui+"filme.json",a.Length>1&&a[1]=="mapa",a.Length>1&&a[1]=="chefe",a.Length>1&&a[1]=="chegada",a.Length>1&&a[1]=="defesa",a.Length>1&&a[1]=="luta",a.Length>1&&a[1]=="armas",a.Length>1&&a[1]=="raiva",a.Length>1&&a[1]=="provas");return falhas;}
+  if(a.Length>0&&a[0]=="filme"){Filme(Aqui+"filme.json",a.Length>1&&a[1]=="mapa",a.Length>1&&a[1]=="chefe",a.Length>1&&a[1]=="chegada",a.Length>1&&a[1]=="defesa",a.Length>1&&a[1]=="luta",a.Length>1&&a[1]=="armas",a.Length>1&&a[1]=="raiva",a.Length>1&&a[1]=="provas",a.Length>1&&a[1]=="pistola");return falhas;}
   Console.WriteLine("== montar de novo");EditorUtility.dialogos.Clear();int pf=Conta("Prefabs"),mt=Conta("Materiais");Monta();Ok(EditorUtility.dialogos[0].StartsWith("Montar de novo?")&&Conta("Prefabs")==pf&&Conta("Materiais")==mt&&EditorBuildSettings.scenes.Length==2,"pergunta antes e nada duplica");
   Console.WriteLine("== fisica");Fisicas();if(a.Length>0&&a[0]=="fisica")return falhas;
   if(a.Length>0&&a[0]=="mapa"){Mapa();return falhas;}Console.WriteLine("== historia");Historia();Console.WriteLine("== partida completa");Partida(1,true);Partida(2,false);

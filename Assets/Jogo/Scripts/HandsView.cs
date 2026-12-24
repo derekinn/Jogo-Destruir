@@ -25,7 +25,7 @@ public class HandsView : MonoBehaviour
     bool useLeft;
     float walk;
 
-    bool gunOut;              // o revólver tem a mão dele: aqui some tudo
+    bool gunOut;              // a pistola tem a mão dela: aqui some tudo
     bool carrying;            // com um objeto nas mãos
     Vector3 grip;             // onde a mão direita segura; a esquerda é o espelho
     float grab;               // 0 = mãos no lugar, 1 = segurando

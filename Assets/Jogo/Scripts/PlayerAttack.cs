@@ -23,10 +23,10 @@ public class PlayerAttack : MonoBehaviour
     public event Action<Tool> Blocked;   // bateu em algo que pede uma ferramenta melhor
     public event Action HitShield;       // bateu no ponto vital com a blindagem fechada
     public event Action ThrowPressed;    // clicou com um objeto nas mãos
-    public event Action TriggerPulled;   // clicou com o revólver na mão
+    public event Action TriggerPulled;   // clicou com a pistola na mão
     public bool Frozen { get; set; }     // desmaiado: não bate
     public bool HandsFull { get; set; }  // carregando um objeto: não bate, arremessa
-    public bool GunOut { get; set; }     // com o revólver na mão: não bate, atira
+    public bool GunOut { get; set; }     // com a pistola na mão: não bate, atira
     public bool Charging { get; set; }   // no meio da investida: não bate nem atira
     public bool ButtonHeld => attack.IsPressed();
 

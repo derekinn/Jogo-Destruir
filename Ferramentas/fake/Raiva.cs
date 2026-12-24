@@ -22,10 +22,10 @@ static partial class Teste{
   float y0=pc.transform.position.x;InputAction.valor["Andar"]=new Vector2(0,1);Quadros(60);InputAction.valor["Andar"]=Vector2.zero;Ok(MathF.Abs(pc.transform.position.x-y0-4)<.2f,"e volta a andar a 4 m/s");
   // o que quebra durante nao enche de novo
   var q0=Um<GameManager>().Remaining;Investe(pc,new Vector3(-1.2f,0,-3.2f),new Vector3(1.6f,0,3));Ok(Um<GameManager>().Remaining<q0&&r.Level==0,$"quebra {q0-Um<GameManager>().Remaining} objetos na corrida e a barra termina vazia");
-  // de cara para a parede, desmaio, mao cheia e revolver
+  // de cara para a parede, desmaio, mao cheia e pistola
   Enche();pc.transform.position=new Vector3(2,0,-5.3f);Mirando(pc,pc.transform.position,new Vector3(2,1.65f,-4.6f));Harness.Quadro();Aperta("Investida");Ok(!r.Charging&&r.Ready&&Aviso2()=="Sem espaço para correr","colado na parede nao gasta a raiva");
   var x=Leve(pc);bool peg=Pega(pc,x);Quadros(20);Enche();pc.transform.position=new Vector3(-9,0,-6.1f);Mirando(pc,pc.transform.position,new Vector3(9,1.65f,-6.1f));Harness.Quadro();Aperta("Investida");Ok(peg&&r.Charging&&!Um<PlayerGrab>().Holding&&!at.HandsFull&&Punhos(),"com um objeto na mao: arremessa e corre");while(r.Charging)Harness.Quadro();
-  at.PickUp(Tool.Sledgehammer);Arma().Take();Quadros(30);Enche();pc.transform.position=new Vector3(-9,0,-6.1f);Mirando(pc,pc.transform.position,new Vector3(9,1.65f,-6.1f));Harness.Quadro();Aperta("Investida");int bala=Arma().Loaded;for(int i=0;i<20;i++){Aperta("Bater");Aperta("Trocar");Aperta("Pegar");}bool pun=Punhos()&&!NaMaoArma();while(r.Charging)Harness.Quadro();Quadros(30);Ok(pun&&Arma().Loaded==bala&&Arma().IsOut&&NaMaoArma()&&!Punhos(),"com o revolver: abaixa, corre com os punhos e a arma volta");
+  at.PickUp(Tool.Sledgehammer);Arma().Take();Quadros(30);Enche();pc.transform.position=new Vector3(-9,0,-6.1f);Mirando(pc,pc.transform.position,new Vector3(9,1.65f,-6.1f));Harness.Quadro();Aperta("Investida");int bala=Arma().Loaded;for(int i=0;i<20;i++){Aperta("Bater");Aperta("Trocar");Aperta("Pegar");}bool pun=Punhos()&&!NaMaoArma();while(r.Charging)Harness.Quadro();Quadros(30);Ok(pun&&Arma().Loaded==bala&&Arma().IsOut&&NaMaoArma()&&!Punhos(),"com a pistola: abaixa, corre com os punhos e a arma volta");
   Enche();Cursor.lockState=CursorLockMode.None;Aperta("Investida");Ok(!r.Charging,"com o mouse solto, nao corre");Cursor.lockState=CursorLockMode.Locked;}
 
  static void Atravessa(){ZeraMapa();Harness.Abre(710);Harness.Quadro();var pc=Um<PlayerController>();var g=Um<GameManager>();

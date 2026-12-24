@@ -20,7 +20,7 @@ const qs=new URLSearchParams(location.search),W=+(qs.get('w')||1920),H=W*9/16,r=
 const s=new T.Scene(),lin=c=>new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);s.background=lin(cena.camera.fundo);
 const P=v=>new T.Vector3(-v[0],v[1],v[2]),Q=q=>new T.Quaternion(q[0],-q[1],-q[2],q[3]);
 const tela={value:new T.Vector2(W*r.getPixelRatio(),H*r.getPixelRatio())};
-const [aS,aE,aG]=cena.ambiente.map(lin),amb={ambS:{value:aS},ambE:{value:aE},ambG:{value:aG}};const mats={};for(const [n,m] of Object.entries(cena.materiais)){const k=new T.MeshStandardMaterial({color:lin(m.cor),roughness:.7,metalness:0,shadowSide:T.FrontSide});if(m.cor[3]<1){k.transparent=true;k.opacity=m.cor[3];k.depthWrite=false;k.roughness=.15;}if(m.brilho){k.emissive=new T.Color(m.brilho[0],m.brilho[1],m.brilho[2]);}k.onBeforeCompile=sh=>{sh.uniforms.tela=tela;Object.assign(sh.uniforms,amb);};mats[n]=k;}
+const [aS,aE,aG]=cena.ambiente.map(lin),amb={ambS:{value:aS},ambE:{value:aE},ambG:{value:aG}};const mats={};for(const [n,m] of Object.entries(cena.materiais)){const k=new T.MeshStandardMaterial({color:lin(m.cor),roughness:1-(m.liso??.3),metalness:0,shadowSide:T.FrontSide});if(m.cor[3]<1){k.transparent=true;k.opacity=m.cor[3];k.depthWrite=false;}if(m.brilho){k.emissive=new T.Color(m.brilho[0],m.brilho[1],m.brilho[2]);}k.onBeforeCompile=sh=>{sh.uniforms.tela=tela;Object.assign(sh.uniforms,amb);};mats[n]=k;}
 const ld=new FBXLoader(),cache={};window.fbx=async n=>cache[n]??=await ld.loadAsync('/jogo/Modelos/'+n+'.fbx');
 window.malha=async(f,no)=>{const g=await fbx(f);let a;g.traverse(o=>{if(o.isMesh&&(o.name===no||!a))a=o.name===no?o:a??o});return a;};
 // chefe: malha com ossos, no clipe e no tempo em que o jogo esta (com a passagem de 0,15 s entre animacoes)

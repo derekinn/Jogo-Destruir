@@ -98,6 +98,8 @@ public static class GameAssembler
         { "metal", "A9B0B6" }, { "claro", "EEEAE0" }, { "papel", "F7F1DF" }, { "pasta", "E8C07A" },
         { "vermelho", "E0452F" }, { "vermelho2", "B8492F" }, { "laranja", "E4772E" }, { "amarelo", "E3A93B" }, { "verde", "5F9A55" },
         { "latao", "D9A441" }, { "ouro", "F0BE3C" }, { "dinheiro", "6FA868" },
+        { "prata", "AEB6C0" }, { "prata_claro", "D5DBE2" }, { "prata_fio", "F7FAFC" }, { "prata_escuro", "727B87" },
+        { "corpo", "8E97A3" }, { "corpo_claro", "AEB7C1" }, { "corpo_fio", "D3DAE1" }, { "corpo_escuro", "5D6570" }, { "borracha", "23262C" }, { "borracha2", "34383F" },
         { "vidro", "BFE6EE" }, { "agua", "6FBFE8" },
         { "pele", "C98A5E" }, { "pele2", "B87849" }, { "camisa", "A9C6DC" }, { "punhoc", "F4F1E8" },
     };
@@ -304,7 +306,7 @@ public static class GameAssembler
         if (!ColorUtility.TryParseHtmlString("#" + hex, out Color color)) color = Color.gray;
 
         material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-        material.SetFloat("_Smoothness", 0.3f);
+        material.SetFloat("_Smoothness", name.StartsWith("prata") || name.StartsWith("corpo") ? 0.7f : 0.3f);   // o aço da pistola é polido
         material.SetFloat("_Metallic", 0f);
         material.SetColor("_BaseColor", glows ? Color.Lerp(Color.black, color, 0.25f) : color);
         if (glows)
@@ -558,14 +560,14 @@ public static class GameAssembler
         Set(pickup, "sound", Sound("pegar"));
     }
 
-    // O revólver do chefe, exposto numa placa. A placa fica; o revólver sai da parede.
+    // A pistola do chefe, exposta numa placa. A placa fica; a pistola sai da parede.
     static void BuildGun(Transform parent, Vector3 position, float angle)
     {
-        SpawnModel("Placa_revolver", parent, position, angle);
+        SpawnModel("Placa_pistola", parent, position, angle);
 
-        GameObject gun = new GameObject("Revolver");
+        GameObject gun = new GameObject("Pistola");
         Put(gun.transform, parent, position, Quaternion.Euler(0f, angle, 0f));
-        SpawnModel("Revolver", gun.transform, new Vector3(0.095f, 0.03f, 0.07f), -90f);
+        SpawnModel("Pistola", gun.transform, new Vector3(0.06f, 0.025f, 0.07f), -90f);
         AddTrigger(gun, new Vector3(0f, -0.5f, 0.6f), new Vector3(1.2f, 2f, 1.5f));
         GunPickup pickup = gun.AddComponent<GunPickup>();
         Set(pickup, "isGun", true);
@@ -1093,6 +1095,7 @@ public static class GameAssembler
         Set(gun, "cam", eyes.transform);
         Set(gun, "attack", attack);
         Set(gun, "shake", shake);
+        Set(gun, "controller", controller);
         Set(gun, "shotSound", Sound("tiro"));
         Set(gun, "emptySound", Sound("tiro_seco"));
         Set(gun, "reloadSound", Sound("recarrega"));
@@ -1125,8 +1128,11 @@ public static class GameAssembler
 
     static void BuildGunView(Transform hands, PlayerGun gun, PlayerAttack attack)
     {
-        Transform model = Hand("Revolver_na_mao", hands, new Vector3(0.15f, -0.17f, 0.42f), new Vector3(0f, 3.4f, 0f));
-        Transform flash = Hand("Clarao", model, new Vector3(0f, 0.074f, 0.243f), Vector3.zero);
+        Transform model = Hand("Pistola_na_mao", hands, new Vector3(0.145f, -0.17f, 0.38f), new Vector3(0f, -2f, 0f));
+        Transform slide = Hand("Ferrolho", model, Vector3.zero, Vector3.zero);
+        Transform magazine = Hand("Pente", model, Vector3.zero, Vector3.zero);
+        Transform loadingHand = Hand("Mao_do_pente", model, Vector3.zero, Vector3.zero);
+        Transform flash = Hand("Clarao", model, new Vector3(0f, 0.075f, 0.25f), Vector3.zero);
         Light light = new GameObject("Luz do tiro").AddComponent<Light>();
         Put(light.transform, flash, new Vector3(0f, 0f, 0.1f), Quaternion.identity);
         light.type = LightType.Point;
@@ -1143,8 +1149,24 @@ public static class GameAssembler
         Set(view, "gun", gun);
         Set(view, "attack", attack);
         Set(view, "model", model);
+        Set(view, "slide", slide);
+        Set(view, "magazine", magazine);
+        Set(view, "loadingHand", loadingHand);
+        Set(view, "spentCase", Scrap("Capsula", hands, 0.008f, Vector3.zero, "capsula"));
+        Set(view, "emptyMagazine", Scrap("Pente", hands, 0.017f, new Vector3(0f, 0f, 90f), "pente"));
         Set(view, "flash", flash.gameObject);
         Set(view, "hole", hole);
+    }
+
+    // O que cai da pistola: fica desligado na cena, e o GunView joga uma cópia
+    static GunScrap Scrap(string model, Transform parent, float height, Vector3 lying, string sound)
+    {
+        GunScrap scrap = Hand(model, parent, Vector3.zero, Vector3.zero).gameObject.AddComponent<GunScrap>();
+        Set(scrap, "height", height);
+        Set(scrap, "lying", lying);
+        Set(scrap, "sound", Sound(sound));
+        scrap.gameObject.SetActive(false);
+        return scrap;
     }
 
     static Transform Hand(string model, Transform parent, Vector3 position, Vector3 angles)
@@ -1448,11 +1470,11 @@ public static class GameAssembler
         foreach (Component part in new Component[] { life, duel, darkness, hurt }) SetLayer(part.gameObject, 5);
     }
 
-    // Balas no canto, que só aparecem depois que o jogador pega o revólver
+    // Balas no canto, que só aparecem depois que o jogador pega a pistola
     static void BuildGunHud(GameHud hud, PlayerGun gun)
     {
-        RectTransform panel = Panel(hud.transform, "Revolver", new Vector2(1f, 0f), new Vector2(-36f, 36f), new Vector2(330f, 104f));
-        Text bullets = Label(panel, "Balas", "6 / 0", 46, Hex("FFF6E0"), TextAnchor.MiddleCenter, new Rect(0f, 42f, 330f, 58f));
+        RectTransform panel = Panel(hud.transform, "Pistola", new Vector2(1f, 0f), new Vector2(-36f, 36f), new Vector2(330f, 104f));
+        Text bullets = Label(panel, "Balas", "7 / 0", 46, Hex("FFF6E0"), TextAnchor.MiddleCenter, new Rect(0f, 42f, 330f, 58f));
         Text keys = Label(panel, "Teclas", "", 24, Hex("F0BE3C"), TextAnchor.MiddleCenter, new Rect(0f, 8f, 330f, 36f));
         panel.gameObject.SetActive(false);
 
@@ -1864,6 +1886,9 @@ public static class GameAssembler
                 break;
             case Color color:
                 property.colorValue = color;
+                break;
+            case Vector3 vector:
+                property.vector3Value = vector;
                 break;
             case Tool tool:
                 property.enumValueIndex = (int)tool;

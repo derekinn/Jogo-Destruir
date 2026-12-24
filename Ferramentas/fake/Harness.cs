@@ -41,7 +41,7 @@ public static class Harness{
   foreach(var m in vivos.ToArray()){if(m.morto)continue;foreach(var c in m.cos.ToArray())if(!c.parou&&!c.Anda())m.cos.Remove(c);foreach(var i in m.inv.ToArray())if(i.Item2<=Time.time){m.inv.Remove(i);Chama(m,i.Item1);}}
   foreach(var g in Mundo.raizes.ToArray()){foreach(var a in g.GetComponentsInChildren<UnityEngine.AI.NavMeshAgent>())a.Avanca();foreach(var a in g.GetComponentsInChildren<Animator>())a.Avanca();}
   foreach(var m in vivos.ToArray())if(!m.morto&&m.ativo)Chama(m,"LateUpdate");
-  foreach(var o in Object.fila.ToArray())Object.DestroyImmediate(o);Object.fila.Clear();UnityEngine.InputSystem.InputAction.novos.Clear();}
+  foreach(var d in Object.depois.Where(d=>Time.time>=d.t).ToArray()){Object.depois.Remove(d);if(!d.o.morto)Object.fila.Add(d.o);}foreach(var o in Object.fila.ToArray())Object.DestroyImmediate(o);Object.fila.Clear();UnityEngine.InputSystem.InputAction.novos.Clear();}
 
  // --- modelos
  static float Dura(string f){var b=File.ReadAllBytes(f);int i=12,taxa=1;while(true){string id=System.Text.Encoding.ASCII.GetString(b,i,4);int n=BitConverter.ToInt32(b,i+4);if(id=="fmt ")taxa=BitConverter.ToInt32(b,i+16);if(id=="data")return n/(float)taxa;i+=8+n+(n&1);}}

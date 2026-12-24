@@ -4,6 +4,8 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(CharacterController))]
 public class PlayerController : MonoBehaviour
 {
+    const float KickRecovery = 14f;              // graus por segundo
+
     [SerializeField] Transform cam;              // câmera, filha do jogador, na altura dos olhos
     [SerializeField] float speed = 4f;
     [SerializeField] float sensitivity = 0.1f;   // graus por pixel do mouse
@@ -15,6 +17,7 @@ public class PlayerController : MonoBehaviour
     CharacterController body;
     InputAction move, look;
     float pitch, fallSpeed;
+    float kick;                        // graus que o tiro levantou a mira
 
     void Awake()
     {
@@ -62,7 +65,8 @@ public class PlayerController : MonoBehaviour
             if (Rush > 0f) mouse *= 0.4f;   // correndo, a curva é mais aberta
             transform.Rotate(0f, mouse.x, 0f);
             pitch = Mathf.Clamp(pitch - mouse.y, -85f, 85f);
-            cam.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            kick = Mathf.MoveTowards(kick, 0f, KickRecovery * Time.deltaTime);
+            cam.localRotation = Quaternion.Euler(pitch - kick, 0f, 0f);
         }
 
         // CharacterController.Move não aplica gravidade, então somamos a queda aqui
@@ -74,13 +78,16 @@ public class PlayerController : MonoBehaviour
         body.Move((walk + Vector3.up * fallSpeed) * Time.deltaTime);
     }
 
+    // O coice da pistola: a mira pula e volta sozinha para onde estava
+    public void Kick(float degrees) => kick = degrees;
+
     // Leva o jogador para outro lugar, olhando para a frente
     public void PlaceAt(Vector3 place, Quaternion turn)
     {
         body.enabled = false;   // ligado, o CharacterController desfaz a mudança
         transform.SetPositionAndRotation(place, turn);
         body.enabled = true;
-        fallSpeed = pitch = 0f;
+        fallSpeed = pitch = kick = 0f;
         cam.localRotation = Quaternion.identity;
     }
 }

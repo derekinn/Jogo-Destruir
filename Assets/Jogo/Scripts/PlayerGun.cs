@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// O revólver do chefe. Q puxa e guarda; com ele na mão, cada clique é um tiro e R recarrega.
+// A pistola do chefe, uma Desert Eagle prateada. Q puxa e guarda; com ela na mão, cada clique é um tiro e R recarrega.
 // As balas são contadas: quando acabam, o jogador volta para a ferramenta.
 public class PlayerGun : MonoBehaviour
 {
@@ -11,16 +11,18 @@ public class PlayerGun : MonoBehaviour
     [SerializeField] Transform cam;
     [SerializeField] PlayerAttack attack;
     [SerializeField] CameraShake shake;
+    [SerializeField] PlayerController controller;
     [SerializeField] int damage = 5;
     [SerializeField] float range = 40f;
-    [SerializeField] float shotPause = 0.45f;   // de um tiro ao outro, em segundos
-    [SerializeField] int chambers = 6;          // balas no tambor
+    [SerializeField] float shotPause = 0.5f;    // de um tiro ao outro, em segundos
+    [SerializeField] int magazine = 7;          // balas no pente
     [SerializeField] float reloadSeconds = 1.6f;
+    [SerializeField] float kickBack = 3.5f;     // graus que a mira sobe no tiro, e logo volta
     [SerializeField] AudioClip shotSound, emptySound, reloadSound, drawSound;
 
     public bool Owned { get; private set; }
     public bool IsOut => attack.GunOut;
-    public int Loaded { get; private set; }     // no tambor
+    public int Loaded { get; private set; }     // no pente
     public int Spare { get; private set; }      // no bolso
     public bool Reloading { get; private set; }
     public float ReloadProgress => Reloading ? Mathf.Clamp(1f - (reloadEnds - Time.time) / reloadSeconds, 0f, 1f) : 0f;
@@ -62,7 +64,7 @@ public class PlayerGun : MonoBehaviour
     public void Take()
     {
         Owned = true;
-        Loaded = chambers;
+        Loaded = magazine;
         if (!attack.ButtonHeld) Draw(true);
         Taken?.Invoke();
     }
@@ -90,7 +92,7 @@ public class PlayerGun : MonoBehaviour
         {
             if (Time.time < reloadEnds) return;
             Reloading = false;
-            int amount = Mathf.Min(chambers - Loaded, Spare);
+            int amount = Mathf.Min(magazine - Loaded, Spare);
             Loaded += amount;
             Spare -= amount;
         }
@@ -107,7 +109,7 @@ public class PlayerGun : MonoBehaviour
 
     void Reload()
     {
-        if (Loaded == chambers || Spare == 0) return;
+        if (Loaded == magazine || Spare == 0) return;
         Reloading = true;
         reloadEnds = Time.time + reloadSeconds;
         Play(reloadSound);
@@ -127,9 +129,10 @@ public class PlayerGun : MonoBehaviour
 
         Loaded--;
         nextShot = Time.time + shotPause;
-        shake.Shake(0.05f);
+        shake.Shake(0.07f);
         Play(shotSound);
         Fired?.Invoke();
+        controller.Kick(kickBack);   // só mexe na mira no próximo quadro
         if (!Physics.Raycast(cam.position, cam.forward, out RaycastHit hit, range, GameLayers.HittableMask, QueryTriggerInteraction.Ignore)) return;
         Hit?.Invoke(hit);
         attack.Strike(hit, Strength, damage, cam.forward);

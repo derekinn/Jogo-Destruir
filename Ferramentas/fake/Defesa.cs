@@ -5,7 +5,7 @@ static partial class Teste{
  static Breakable Acha(string n)=>Todos<Breakable>().FirstOrDefault(x=>x.name==n);
  static float Plano(Vector3 v)=>MathF.Sqrt(v.x*v.x+v.z*v.z);
  // ---------- o jogador de mentira
- // os robos da marreta guardam o revolver se pegarem sem querer
+ // os robos da marreta guardam a pistola se pegarem sem querer
  static void Guarda(){if(Arma().IsOut)InputAction.novos.Add("Trocar");}
  class Robo{
   public PlayerController pc=Um<PlayerController>();public PlayerHealth vida=Um<PlayerHealth>();public PlayerAttack at=Um<PlayerAttack>();public BossBrain bb=Um<BossBrain>();public BossHealth bh=Um<BossHealth>();public GameManager g=Um<GameManager>();public Animator an;

@@ -1,11 +1,11 @@
 using UnityEngine;
 
-// O revólver na parede ou uma caixa de balas: o jogador pega ao encostar
+// A pistola na parede ou uma caixa de balas: o jogador pega ao encostar
 [RequireComponent(typeof(Collider))]
 public class GunPickup : MonoBehaviour
 {
     [SerializeField] bool isGun;
-    [SerializeField] int bullets = 6;   // só na caixa
+    [SerializeField] int bullets = 7;   // só na caixa
     [SerializeField] AudioClip sound;
 
     void OnTriggerEnter(Collider other)

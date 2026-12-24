@@ -3,12 +3,12 @@ import base
 C.update(pele='C98A5E',pele2='B87849',camisa='A9C6DC',punhoc='F4F1E8')
 rx=math.pi/2; M=mat
 # mao direita vista de cima, dedos para -Y (frente). No Unity, -X do Blender vira a direita.
-def punho(esq=False):
+def punho(esq=False,dedos=range(4)):
     s=1 if esq else -1           # lado de fora da mao: direita do Unity = -X
     n='punho_esquerdo' if esq else 'punho_direito'
     with Peca(n):
         box((.09,.088,.056),(0,.004,.002),M('pele'),bev=.024,seg=4)                               # costas da mao
-        for i in range(4):
+        for i in dedos:
             x=-s*(-.0355+.0237*i); l=(.001,.006,.004,-.004)[i]; z=(-.001,.002,.001,-.004)[i]
             box((.0222,.034,.03),(x,-.05-l,z+.004),M('pele'),rot=(.35,0,0),bev=.0108,seg=4)      # no do dedo
             box((.0222,.03,.052),(x,-.066-l,z-.018),M('pele'),rot=(-.06,0,0),bev=.0108,seg=4)    # dedo dobrado para baixo

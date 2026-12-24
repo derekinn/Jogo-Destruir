@@ -37,11 +37,11 @@ Se o menu **Jogo** não aparecer, abra **Window > General > Console** e veja a p
 | Botão direito | Pega o objeto leve que está na mira; depois, qualquer botão arremessa |
 | Espaço | Com a raiva cheia, dá uma investida |
 | Tab | Enquanto está apertado, abre a pasta de provas |
-| Q | Puxa e guarda o revólver, depois que você acha |
-| R | Recarrega o revólver. Segurar por um segundo e meio recomeça a partida |
+| Q | Puxa e guarda a pistola, depois que você acha |
+| R | Recarrega a pistola. Segurar por um segundo e meio recomeça a partida |
 | Esc | Solta o mouse; clique no jogo para prender de novo |
 
-Ferramentas, chave, revólver e balas são pegos ao chegar perto.
+Ferramentas, chave, pistola e balas são pegos ao chegar perto.
 
 ## Mapa
 
@@ -65,7 +65,7 @@ Para mudar, selecione **Tela > Mapa** na cena e, no componente **Minimap**:
 1. A porta do administrativo quebra na mão. Lá dentro, o extintor está na parede.
 2. O extintor quebra a porta de vidro do servidor. Uma cadeira arremessada também.
 3. A terceira mesa ou escrivaninha quebrada solta a chave do almoxarifado.
-4. No almoxarifado está a marreta, que quebra a grade do gerador e a porta de aço do cofre. Na parede da sala do cofre está o revólver do chefe.
+4. No almoxarifado está a marreta, que quebra a grade do gerador e a porta de aço do cofre. Na parede da sala do cofre está a pistola do chefe.
 5. Quando cai o primeiro ponto vital, a luz falha e volta mais fraca, a sirene toca e o chefe ameaça pelo alto-falante.
 6. Quando cai o segundo, a luz falha de novo. O chefe sai do elevador pedindo calma, vai até a sala do último, arromba a porta se ela ainda estiver inteira e fica de guarda. A ordem não importa: ele vai sempre para o que sobrou.
 7. O último ponto vital fica dentro de uma blindagem de vidro. Bater nela não adianta: ela só abre enquanto o chefe está caído.
@@ -103,17 +103,20 @@ A barra de raiva fica embaixo, à esquerda. Cada objeto quebrado enche 8 dos 100
 
 Para mudar o quanto enche, a velocidade ou a força, selecione **Jogador** na cena e veja o componente **Player Rage**.
 
-## Revólver
+## Pistola
 
-É o revólver dourado do chefe, exposto numa placa na sala do cofre. Vem com 6 balas, e há três caixas com mais 6 cada: no almoxarifado, na sala do servidor e na copa. Não tem mais balas que isso: são 24 tiros por partida.
+É a Desert Eagle prateada do chefe, exposta numa placa na sala do cofre. Vem com 7 balas, e há três caixas com mais 7 cada: no almoxarifado, na sala do servidor e na copa. Não tem mais balas que isso: são 28 tiros por partida.
 
 - **Força:** 5, de qualquer distância. Quebra o mesmo que o extintor, com vidro e servidor; a grade, a porta de aço, o gerador e o cofre continuam pedindo a marreta.
 - **No chefe:** conta como um golpe na defesa e tira 5 de vida na luta final.
-- **Recarregar:** leva 1,6 segundo. Com o tambor vazio, recarrega sozinho.
-- **Sem balas:** o jogador guarda o revólver e volta para a ferramenta.
-- **No meio dos golpes:** quem pega o revólver com o botão apertado continua com a ferramenta na mão. É só apertar Q.
+- **Coice:** a mira pula e volta sozinha para o lugar antes do tiro seguinte. Um tiro a cada meio segundo.
+- **Recarregar:** leva 1,6 segundo. Com o pente vazio, o ferrolho trava atrás e ela recarrega sozinha.
+- **Sem balas:** o jogador guarda a pistola e volta para a ferramenta.
+- **No meio dos golpes:** quem pega a pistola com o botão apertado continua com a ferramenta na mão. É só apertar Q.
 
-Para mudar a força, o tempo entre tiros ou a recarga, selecione **Jogador** na cena e veja o componente **Player Gun**. As caixas de balas ficam em **Salas** e podem ser arrastadas.
+As cápsulas e os pentes vazios ficam no chão por 20 segundos.
+
+Para mudar a força, o coice, o tempo entre tiros ou a recarga, selecione **Jogador** na cena e veja o componente **Player Gun**. As caixas de balas ficam em **Salas** e podem ser arrastadas.
 
 ## A defesa
 
