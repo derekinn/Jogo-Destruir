@@ -32,6 +32,7 @@ fake/roda.sh defesa    # só a defesa: blindagem, tombos, socos, arremessos, des
 fake/roda.sh luta      # só a luta final: perseguição, vida, desmaio, vitória e três partidas inteiras seguidas
 fake/roda.sh arremesso # só o que o jogador pega e arremessa: cada objeto, os alvos, o chefe e 200 direções sorteadas
 fake/roda.sh revolver  # só o revólver: achar, atirar, recarregar, ficar sem bala e a luta com ele
+fake/roda.sh raiva     # só a raiva: encher, atravessar, 240 investidas sorteadas e o chefe
 python3 fake/avisos.py # mede se os avisos cabem na caixa da tela
 tc/confere.sh          # confere os tipos; na primeira vez baixa o código de referência do Unity
 ```
@@ -46,13 +47,13 @@ cd fake && dotnet bin/teste.dll foto q.json 2.5 -6.3 0 -2     # arquivo, x, z, g
 cd ../sim && ./tira.sh q.json saida.png "&som=10"
 ```
 
-`dotnet bin/teste.dll defesa-foto` grava as cenas da defesa: cada blindagem, cada objeto na mão do chefe, o tombo e o desmaio. `luta-foto` grava a fala, a perseguição, o soco e a vitória, e `arremesso-foto`, os objetos nas mãos do jogador. `revolver-foto` grava a placa, as balas, o tiro, a recarga e os furos.
+`dotnet bin/teste.dll defesa-foto` grava as cenas da defesa: cada blindagem, cada objeto na mão do chefe, o tombo e o desmaio. `luta-foto` grava a fala, a perseguição, o soco e a vitória, e `arremesso-foto`, os objetos nas mãos do jogador. `revolver-foto` grava a placa, as balas, o tiro, a recarga e os furos. `raiva-foto` grava a barra, a investida e o chefe caído.
 
 Para vídeo, `dotnet bin/teste.dll filme chefe` (ou `filme chegada`, `filme defesa`, `filme luta`) grava a partida, `node filme.js 0 200 quadros` desenha os quadros e `python3 som.py som.wav` mistura o som.
 
 ## Mudar um som ou uma imagem
 
-Cada programa de `sons` grava na pasta em que é chamado; os da defesa estão no `sons4.py` os da luta, no `sons5.py`, e os de pegar um objeto e do revólver, no `sons6.py`. `python3 mapa/dano.py Dano.png` refaz as bordas vermelhas, e `python3 mapa/carimbo.py Carimbo.png`, o carimbo da vitória.
+Cada programa de `sons` grava na pasta em que é chamado; os da defesa estão no `sons4.py` os da luta, no `sons5.py`, e os de pegar um objeto e do revólver, no `sons6.py`; os da raiva, no `sons7.py`. `python3 mapa/dano.py Dano.png` refaz as bordas vermelhas, `python3 mapa/velocidade.py Velocidade.png`, os riscos da investida, e `python3 mapa/carimbo.py Carimbo.png`, o carimbo da vitória.
 
 ## Mudar um modelo
 

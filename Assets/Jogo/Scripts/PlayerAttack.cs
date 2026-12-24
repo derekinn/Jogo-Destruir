@@ -27,7 +27,7 @@ public class PlayerAttack : MonoBehaviour
     public bool Frozen { get; set; }     // desmaiado: não bate
     public bool HandsFull { get; set; }  // carregando um objeto: não bate, arremessa
     public bool GunOut { get; set; }     // com o revólver na mão: não bate, atira
-
+    public bool Charging { get; set; }   // no meio da investida: não bate nem atira
     public bool ButtonHeld => attack.IsPressed();
 
     InputAction attack;
@@ -61,6 +61,7 @@ public class PlayerAttack : MonoBehaviour
             return;
         }
 
+        if (Charging) return;
         if (HandsFull)
         {
             if (attack.WasPressedThisFrame()) ThrowPressed?.Invoke();
@@ -88,23 +89,30 @@ public class PlayerAttack : MonoBehaviour
     // Fica um tempo sem bater
     public void Wait(float seconds) => nextHit = Mathf.Max(nextHit, Time.time + seconds);
 
+    // Arremessa o que estiver nas mãos
+    public void ThrowHeld() => ThrowPressed?.Invoke();
+
     // O que acontece com o que foi acertado, por um golpe, um tiro ou um objeto arremessado
-    public void Strike(RaycastHit hit, Tool tool, int damage, Vector3 direction)
+    public void Strike(RaycastHit hit, Tool tool, int damage, Vector3 direction) =>
+        Strike(hit.collider, hit.point, tool, damage, direction, false);
+
+    // A investida espalha mais os cacos e derruba o chefe
+    public void Strike(Collider part, Vector3 point, Tool tool, int damage, Vector3 direction, bool ram)
     {
         bool worked = false;
 
-        Breakable target = hit.collider.GetComponentInParent<Breakable>();
+        Breakable target = part.GetComponentInParent<Breakable>();
         if (target != null)
         {
-            worked = target.TakeHit(tool, damage, hit.point, direction);
+            worked = target.TakeHit(tool, damage, point, direction, ram ? 3f : 1f);
             if (target.Locked) HitShield?.Invoke();
             else if (!worked && target.MinTool > tool) Blocked?.Invoke(target.MinTool);
         }
 
-        BossHealth boss = hit.collider.GetComponentInParent<BossHealth>();
-        if (boss != null) worked = boss.TakeHit(damage);
+        BossHealth boss = part.GetComponentInParent<BossHealth>();
+        if (boss != null) worked = ram ? boss.TakeRam(damage) : boss.TakeHit(damage);
 
         if (shake != null) shake.Shake(worked ? 0.035f : 0.015f);
-        if (!worked && noEffectSound != null) AudioSource.PlayClipAtPoint(noEffectSound, hit.point, 0.6f);
+        if (!worked && noEffectSound != null) AudioSource.PlayClipAtPoint(noEffectSound, point, 0.6f);
     }
 }

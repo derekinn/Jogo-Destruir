@@ -35,6 +35,7 @@ Se o menu **Jogo** não aparecer, abra **Window > General > Console** e veja a p
 | Mouse | Olha |
 | Botão esquerdo | Bate; pode segurar |
 | Botão direito | Pega o objeto leve que está na mira; depois, qualquer botão arremessa |
+| Espaço | Com a raiva cheia, dá uma investida |
 | Q | Puxa e guarda o revólver, depois que você acha |
 | R | Recarrega o revólver. Segurar por um segundo e meio recomeça a partida |
 | Esc | Solta o mouse; clique no jogo para prender de novo |
@@ -80,6 +81,16 @@ A mira fica dourada quando dá para pegar alguma coisa.
 - **No chefe:** conta como um golpe na defesa e tira 6 de vida na luta final.
 
 Para mudar a força, a velocidade ou o alcance, selecione **Jogador** na cena e veja o componente **Player Grab**.
+
+## Raiva e investida
+
+A barra de raiva fica embaixo, à esquerda. Cada objeto quebrado enche 8 dos 100 pontos, cada golpe no chefe enche 6, e apanhar enche 20. Com ela cheia, **Espaço** dá uma investida: uma corrida de um segundo, uns 10 metros, com os punhos na frente.
+
+- **Atravessa** todos os móveis e as portas que quebram, inclusive a grade e a porta de aço, mesmo sem a marreta. O que ela quebra não enche a barra de novo.
+- **Param a corrida:** paredes, a porta trancada do almoxarifado, que ainda precisa da chave, e os pontos vitais, que perdem 12 dos 40 pontos.
+- **No chefe:** na defesa, derruba de uma vez, sem precisar dos três golpes. Na luta final, tira 12 de vida e deixa ele no chão por uns três segundos e meio.
+
+Para mudar o quanto enche, a velocidade ou a força, selecione **Jogador** na cena e veja o componente **Player Rage**.
 
 ## Revólver
 

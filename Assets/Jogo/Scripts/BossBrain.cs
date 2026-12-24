@@ -17,6 +17,7 @@ public class BossBrain : MonoBehaviour
     const float PunchHit = 11f / 30f, PunchEnd = 24f / 30f;                             // o punho chega; volta à guarda
     const float ThrowGrab = 9f / 30f, ThrowRelease = 21f / 30f, ThrowEnd = 36f / 30f;   // agacha e pega; solta; termina
     const float GetUpEnd = 40f / 30f;
+    const float KnockedSeconds = 2.2f;   // derrubado pela investida na luta, até começar a levantar
 
     [SerializeField] GameManager game;
     [SerializeField] Elevator elevator;
@@ -68,6 +69,7 @@ public class BossBrain : MonoBehaviour
     {
         game.StateChanged += OnStateChanged;
         health.StunChanged += OnStunChanged;
+        health.KnockedDown += OnKnockedDown;
         player.Fell += health.StartOver;
         player.Returned += OnPlayerReturned;
     }
@@ -76,6 +78,7 @@ public class BossBrain : MonoBehaviour
     {
         game.StateChanged -= OnStateChanged;
         health.StunChanged -= OnStunChanged;
+        health.KnockedDown -= OnKnockedDown;
         player.Fell -= health.StartOver;
         player.Returned -= OnPlayerReturned;
     }
@@ -102,6 +105,8 @@ public class BossBrain : MonoBehaviour
         Interrupt();
         agent.Warp(post.transform.position);
         transform.rotation = post.transform.rotation;
+        body.enabled = health.Ready = true;   // podia estar no chão
+        EndAction();
         StartCoroutine(Fight());
     }
 
@@ -109,6 +114,12 @@ public class BossBrain : MonoBehaviour
     {
         Interrupt();
         StartCoroutine(down ? FallDown() : StandUp());
+    }
+
+    void OnKnockedDown()
+    {
+        Interrupt();
+        StartCoroutine(FallAndGetUp());
     }
 
     void Update()
@@ -332,6 +343,14 @@ public class BossBrain : MonoBehaviour
             transform.rotation = Quaternion.RotateTowards(transform.rotation, landing, 540f * Time.deltaTime);
             yield return null;
         }
+    }
+
+    IEnumerator FallAndGetUp()
+    {
+        float up = Time.time + KnockedSeconds;
+        yield return FallDown();
+        yield return new WaitForSeconds(up - Time.time);
+        yield return StandUp();
     }
 
     IEnumerator StandUp()

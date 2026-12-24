@@ -19,7 +19,7 @@ export async function criaHud(r,W,H,nos,estado,op={}){
  const fim=new T.Scene();fim.add(cheio('uniform sampler2D m;varying vec2 v;void main(){vec3 c=clamp(texture2D(m,v).rgb,0.,1.);gl_FragColor=vec4(mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)),1.);}',{m:{value:rt.texture}}));
  const imgs={};const ld=new T.TextureLoader();
  const img=async n=>imgs[n]??=await ld.loadAsync('/jogo/Imagens/'+n+'.png').then(t=>{t.colorSpace=T.SRGBColorSpace;t.generateMipmaps=true;t.minFilter=op.tri?T.LinearMipmapLinearFilter:T.LinearMipmapNearestFilter;t.magFilter=T.LinearFilter;return t;});
- for(const n of ['Mapa_andar','Mapa_cone','Mapa_seta','Mapa_servidor','Mapa_gerador','Mapa_cofre','Mapa_destruido','Mapa_chefe','Chefe_rosto','Dano','Carimbo'])await img(n).catch(()=>{});
+ for(const n of ['Mapa_andar','Mapa_cone','Mapa_seta','Mapa_servidor','Mapa_gerador','Mapa_cofre','Mapa_destruido','Mapa_chefe','Chefe_rosto','Dano','Velocidade','Carimbo'])await img(n).catch(()=>{});
  const N=[];
  // retangulo cortado em nove, com a borda no tamanho certo
  const nove=(w,h,b)=>{const ax=(s)=>{const k=2*b>s?s/2:b;return [0,k,s-k,s];},X=ax(w),Y=ax(h),U=[0,10/32,22/32,1],p=[],u=[],ix=[];for(let j=0;j<4;j++)for(let i=0;i<4;i++){p.push(X[i],Y[j],0);u.push(U[i],U[j]);}for(let j=0;j<3;j++)for(let i=0;i<3;i++){const a=j*4+i;ix.push(a,a+1,a+5,a,a+5,a+4);}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));g.setIndex(ix);return g;};

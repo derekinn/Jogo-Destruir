@@ -12,6 +12,10 @@ public class HandsView : MonoBehaviour
     static readonly Vector3 PunchPosition = new Vector3(0.035f, -0.065f, 0.72f);
     static readonly Vector3 PunchAngles = new Vector3(-21f, -9f, -17f);
 
+    // Na investida, os dois punhos vão à frente do rosto
+    static readonly Vector3 RamPosition = new Vector3(0.085f, -0.085f, 0.46f);
+    static readonly Vector3 RamAngles = new Vector3(-52f, -34f, 22f);
+
     // A marreta gira a partir do ombro, senão os braços entram na frente da câmera
     static readonly Vector3 Shoulder = new Vector3(0.15f, -0.55f, 0f);
 
@@ -26,6 +30,7 @@ public class HandsView : MonoBehaviour
     Vector3 grip;             // onde a mão direita segura; a esquerda é o espelho
     float grab;               // 0 = mãos no lugar, 1 = segurando
     float push = 1f;          // 0 = soltou agora, 1 = acabou o arremesso
+    float ram;                // 1 = na investida
 
     void Awake()
     {
@@ -50,7 +55,7 @@ public class HandsView : MonoBehaviour
 
     void Show(Tool tool)
     {
-        bool busy = carrying || push < 1f;   // a ferramenta some enquanto as mãos estão ocupadas
+        bool busy = carrying || push < 1f || ram > 0f;   // a ferramenta some enquanto as mãos estão ocupadas
         bool showTool = !busy && !attack.GunOut;
         rightHand.gameObject.SetActive(busy || showTool && tool == Tool.Hands);
         leftHand.gameObject.SetActive(busy || showTool && tool == Tool.Hands);
@@ -92,7 +97,17 @@ public class HandsView : MonoBehaviour
         swing = Mathf.MoveTowards(swing, 1f, Time.deltaTime / duration);
         float hit = Mathf.Sin(Mathf.Sqrt(swing) * Mathf.PI);   // vai rápido e volta devagar
 
-        if (carrying || push < 1f) HoldItem();
+        float before = ram;
+        ram = Mathf.MoveTowards(ram, attack.Charging ? 1f : 0f, Time.deltaTime / 0.15f);
+        if ((before > 0f) != (ram > 0f)) Show(attack.Current);
+
+        if (ram > 0f)
+        {
+            push = 1f;   // arremessou e saiu correndo
+            Ram(rightHand, rightHome, 1f);
+            Ram(leftHand, leftHome, -1f);
+        }
+        else if (carrying || push < 1f) HoldItem();
         else
         {
             Punch(rightHand, rightHome, useLeft ? 0f : hit, 1f);
@@ -127,6 +142,14 @@ public class HandsView : MonoBehaviour
         leftHand.localPosition = new Vector3(-place.x, place.y, place.z);
         rightHand.localRotation = rightHome.rotation;
         leftHand.localRotation = leftHome.rotation;
+    }
+
+    void Ram(Transform hand, Pose home, float side)
+    {
+        Vector3 position = new Vector3(RamPosition.x * side, RamPosition.y, RamPosition.z);
+        position += new Vector3(0f, 0.012f, 0.03f) * (Mathf.Sin(Time.time * 22f) * side);   // o embalo da corrida
+        hand.localPosition = Vector3.Lerp(home.position, position, ram);
+        hand.localRotation = Quaternion.Slerp(home.rotation, Quaternion.Euler(RamAngles.x, RamAngles.y * side, RamAngles.z * side), ram);
     }
 
     static void Punch(Transform hand, Pose home, float amount, float side)

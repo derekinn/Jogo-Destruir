@@ -40,15 +40,15 @@ public class Breakable : MonoBehaviour
 
     void Awake() => home = transform.localPosition;
 
-    // Devolve false quando o golpe não faz efeito
-    public bool TakeHit(Tool tool, int damage, Vector3 hitPoint, Vector3 direction)
+    // Devolve false quando o golpe não faz efeito. A força só espalha mais os cacos.
+    public bool TakeHit(Tool tool, int damage, Vector3 hitPoint, Vector3 direction, float force = 1f)
     {
         if (IsBroken || Locked || Carried || tool < minTool) return false;
 
         toughness -= damage;
         if (toughness <= 0)
         {
-            Break(hitPoint, direction);
+            Break(hitPoint, direction, force);
             return true;
         }
 
@@ -73,7 +73,7 @@ public class Breakable : MonoBehaviour
     // Quebra onde estiver, sem contar resistência
     public void Smash(Vector3 hitPoint, Vector3 direction) => Break(hitPoint, direction);
 
-    void Break(Vector3 hitPoint, Vector3 direction)
+    void Break(Vector3 hitPoint, Vector3 direction, float force = 1f)
     {
         if (IsBroken) return;
         IsBroken = true;
@@ -81,7 +81,7 @@ public class Breakable : MonoBehaviour
 
         // O que está em cima da mesa vai junto
         foreach (Breakable item in itemsOnTop)
-            if (item != null && !item.Carried) item.Break(item.transform.position, direction);
+            if (item != null && !item.Carried) item.Break(item.transform.position, direction, force);
 
         foreach (Rigidbody item in looseItems)
         {
@@ -95,7 +95,7 @@ public class Breakable : MonoBehaviour
 
         // Troca a versão inteira pela versão em pedaços
         if (brokenPrefab != null)
-            Scatter(Instantiate(brokenPrefab, transform.position, transform.rotation), hitPoint, direction);
+            Scatter(Instantiate(brokenPrefab, transform.position, transform.rotation), hitPoint, direction, scatter * force);
 
         PlayRandom(breakSounds, transform.position);
         Broken?.Invoke(this);
@@ -117,7 +117,7 @@ public class Breakable : MonoBehaviour
         Debris.Release(area);
     }
 
-    void Scatter(GameObject pieces, Vector3 hitPoint, Vector3 direction)
+    void Scatter(GameObject pieces, Vector3 hitPoint, Vector3 direction, float speed)
     {
         direction.y = 0f;
         direction.Normalize();
@@ -134,8 +134,8 @@ public class Breakable : MonoBehaviour
             away.Normalize();
 
             piece.maxDepenetrationVelocity = 2f;   // caco preso dentro de outro sai devagar, sem pular
-            piece.linearVelocity = away * (scatter * Random.Range(0.3f, 1.1f))
-                                 + direction * (scatter * Random.Range(0.1f, 0.8f))
+            piece.linearVelocity = away * (speed * Random.Range(0.3f, 1.1f))
+                                 + direction * (speed * Random.Range(0.1f, 0.8f))
                                  + Vector3.up * Random.Range(0.2f, 1.6f);
             piece.angularVelocity = Random.insideUnitSphere * 4f;
         }

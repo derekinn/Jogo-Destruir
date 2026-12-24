@@ -166,6 +166,7 @@ public static class GameAssembler
             BuildMap(hud.transform, player, furniture, vitals, boss);
             BuildDefenseHud(hud, game, player, health, boss);
             BuildGunHud(hud, player.GetComponent<PlayerGun>());
+            BuildRage(hud, game, player, health, boss);
             BuildVictoryScreen(hud, game, player);
 
             EditorSceneManager.SaveScene(scene, scenePath);
@@ -1327,13 +1328,13 @@ public static class GameAssembler
         return hud;
     }
 
-    // Vida do jogador embaixo, à esquerda; chefe embaixo do quadro dos pontos vitais. Só aparecem quando ele chega.
+    // Vida do jogador embaixo, à esquerda, em cima da raiva; chefe embaixo do quadro dos pontos vitais. Só aparecem quando ele chega.
     static void BuildDefenseHud(GameHud hud, GameManager game, PlayerAttack attack, PlayerHealth player, BossBrain boss)
     {
         Color cream = Hex("FFF6E0"), gold = Hex("F0BE3C"), empty = new Color(1f, 1f, 1f, 0.14f);
         Transform screen = hud.transform;
 
-        RectTransform life = Panel(screen, "Vida", Vector2.zero, new Vector2(36f, 36f), new Vector2(330f, 104f));
+        RectTransform life = Panel(screen, "Vida", Vector2.zero, new Vector2(36f, 142f), new Vector2(330f, 104f));
         Label(life, "Nome", "Vida", 30, cream, TextAnchor.MiddleLeft, new Rect(24f, 50f, 150f, 44f));
         Text lifeText = Label(life, "Quanto", "100", 38, cream, TextAnchor.MiddleCenter, new Rect(226f, 50f, 90f, 44f));
         Bar(life, "Fundo da vida", new Vector2(22f, 22f), new Vector2(286f, 24f), empty);
@@ -1405,6 +1406,44 @@ public static class GameAssembler
         Set(view, "normal", Hex("FFF6E0"));
         Set(view, "low", Hex("E0452F"));
         SetLayer(panel.gameObject, 5);
+    }
+
+    // A raiva do jogador: a barra embaixo, à esquerda, e os riscos de velocidade na tela toda
+    static void BuildRage(GameHud hud, GameManager game, PlayerAttack attack, PlayerHealth health, BossBrain boss)
+    {
+        PlayerRage rage = attack.gameObject.AddComponent<PlayerRage>();
+        Set(rage, "game", game);
+        Set(rage, "boss", boss.GetComponent<BossHealth>());
+        Set(rage, "health", health);
+        Set(rage, "controller", attack.GetComponent<PlayerController>());
+        Set(rage, "attack", attack);
+        Set(rage, "body", attack.GetComponent<CharacterController>());
+        Set(rage, "view", attack.GetComponentInChildren<CameraShake>());
+        Set(rage, "fullSound", Sound("raiva_cheia"));
+        Set(rage, "chargeSound", Sound("investida"));
+        Set(rage, "crashSound", Sound("trombada"));
+
+        Color cream = Hex("FFF6E0"), gold = Hex("F0BE3C"), orange = Hex("E4772E");
+        RectTransform panel = Panel(hud.transform, "Raiva", Vector2.zero, new Vector2(36f, 36f), new Vector2(330f, 94f));
+        Label(panel, "Nome", "Raiva", 30, cream, TextAnchor.MiddleLeft, new Rect(24f, 44f, 120f, 44f));
+        Text key = Label(panel, "Tecla", "Espaço!", 30, gold, TextAnchor.MiddleCenter, new Rect(186f, 44f, 136f, 44f));
+        key.gameObject.SetActive(false);
+        Bar(panel, "Fundo da raiva", new Vector2(22f, 20f), new Vector2(286f, 24f), new Color(1f, 1f, 1f, 0.14f));
+        Image bar = Bar(panel, "Barra da raiva", new Vector2(22f, 20f), new Vector2(286f, 24f), orange);
+        RawImage lines = Picture(hud.transform, "Velocidade", 1920f, 1080f);
+        lines.color = new Color(1f, 1f, 1f, 0f);
+        Cover(lines, hud.transform);
+
+        RageHud view = hud.gameObject.AddComponent<RageHud>();
+        Set(view, "rage", rage);
+        Set(view, "hud", hud);
+        Set(view, "bar", bar);
+        Set(view, "keyText", key.gameObject);
+        Set(view, "speedLines", lines);
+        Set(view, "filling", orange);
+        Set(view, "full", gold);
+        SetLayer(panel.gameObject, 5);
+        SetLayer(lines.gameObject, 5);
     }
 
     // Um pedido de aumento em papel, que leva o carimbo quando o chefe cai

@@ -18,6 +18,7 @@ public class BossHealth : MonoBehaviour
 
     public event Action Hurt;                // apanhou e continua em pé
     public event Action<bool> StunChanged;   // caiu (true) ou vai levantar (false)
+    public event Action KnockedDown;         // na luta, a investida derrubou
 
     bool stunned;
     float stunEnds;
@@ -46,6 +47,18 @@ public class BossHealth : MonoBehaviour
             return true;
         }
         return false;
+    }
+
+    // A investida vale por todos os golpes que faltam na defesa e, na luta, também derruba
+    public bool TakeRam(int damage)
+    {
+        if (Ready && game.State == GameState.Defending) HitsTaken = hitsToStun - 1;
+        if (!TakeHit(damage)) return false;
+        if (game.State != GameState.Fighting) return true;
+
+        Ready = false;
+        KnockedDown?.Invoke();
+        return true;
     }
 
     // O jogador desmaiou: esta parte recomeça

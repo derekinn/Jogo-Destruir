@@ -10,6 +10,7 @@ public class PlayerController : MonoBehaviour
     [SerializeField] float gravity = -15f;
 
     public bool Frozen { get; set; }   // desmaiado: não anda nem olha
+    public float Rush { get; set; }    // na investida, metros por segundo para a frente; 0 anda normal
 
     CharacterController body;
     InputAction move, look;
@@ -58,6 +59,7 @@ public class PlayerController : MonoBehaviour
         if (Cursor.lockState == CursorLockMode.Locked)
         {
             Vector2 mouse = look.ReadValue<Vector2>() * sensitivity;
+            if (Rush > 0f) mouse *= 0.4f;   // correndo, a curva é mais aberta
             transform.Rotate(0f, mouse.x, 0f);
             pitch = Mathf.Clamp(pitch - mouse.y, -85f, 85f);
             cam.localRotation = Quaternion.Euler(pitch, 0f, 0f);
@@ -68,7 +70,7 @@ public class PlayerController : MonoBehaviour
         fallSpeed += gravity * Time.deltaTime;
 
         Vector2 input = move.ReadValue<Vector2>();
-        Vector3 walk = (transform.right * input.x + transform.forward * input.y) * speed;
+        Vector3 walk = Rush > 0f ? transform.forward * Rush : (transform.right * input.x + transform.forward * input.y) * speed;
         body.Move((walk + Vector3.up * fallSpeed) * Time.deltaTime);
     }
 

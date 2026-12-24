@@ -53,7 +53,7 @@ public class PlayerGrab : MonoBehaviour
             if (held != null) LetGo().Smash(cam.forward);   // desmaiou: cai e quebra
             return;
         }
-        if (Cursor.lockState != CursorLockMode.Locked) return;
+        if (Cursor.lockState != CursorLockMode.Locked || attack.Charging) return;
 
         if (held != null)
         {

@@ -40,7 +40,7 @@ public class GunView : MonoBehaviour
 
     void Update()
     {
-        raised = Mathf.MoveTowards(raised, gun.IsOut && !attack.HandsFull ? 1f : 0f, Time.deltaTime / 0.18f);
+        raised = Mathf.MoveTowards(raised, gun.IsOut && !attack.HandsFull && !attack.Charging ? 1f : 0f, Time.deltaTime / 0.18f);
         kick = Mathf.MoveTowards(kick, 0f, Time.deltaTime / 0.28f);
         if (flash.activeSelf && Time.time >= flashEnds) flash.SetActive(false);
 

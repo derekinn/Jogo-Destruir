@@ -75,8 +75,8 @@ public class PlayerGun : MonoBehaviour
 
     void Update()
     {
-        // Desmaiado ou carregando um objeto, não mexe na arma
-        if (attack.Frozen || attack.HandsFull)
+        // Desmaiado, na investida ou carregando um objeto, não mexe na arma
+        if (attack.Frozen || attack.HandsFull || attack.Charging)
         {
             Reloading = false;
             return;
