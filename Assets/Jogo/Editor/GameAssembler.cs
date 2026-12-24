@@ -101,10 +101,12 @@ public static class GameAssembler
         { "pele", "C98A5E" }, { "pele2", "B87849" }, { "camisa", "A9C6DC" }, { "punhoc", "F4F1E8" },
     };
 
+    const string LampGlow = "FFF1D6_luz", BeaconGlow = "FF3B28_luz";   // luminárias do teto e sirenes
+
     // Materiais que terminam em "_luz" brilham. Os que não estão aqui usam 0,8.
     static readonly Dictionary<string, float> Glow = new Dictionary<string, float>
     {
-        { "FFF1D6_luz", 3f }, { "5CC8FF_luz", 3f }, { "6BE37A_luz", 3f }, { "FFB03A_luz", 3f },
+        { LampGlow, 3f }, { "5CC8FF_luz", 3f }, { "6BE37A_luz", 3f }, { "FFB03A_luz", 3f }, { BeaconGlow, 5f },
     };
 
     // Materiais transparentes: 0 some, 1 é sólido
@@ -142,9 +144,10 @@ public static class GameAssembler
             }
 
             Progress("Montando as salas", 0.75f);
-            LockedDoor storeroom = BuildRooms(out Elevator elevator, out NavMeshData floor);
+            Transform rooms = new GameObject("Salas").transform;
+            LockedDoor storeroom = BuildRooms(rooms, out Elevator elevator, out NavMeshData floor);
             Transform furniture = BuildFurniture(out Breakable[] vitals);
-            BuildLights();
+            Light[] lamps = BuildLights();
 
             Progress("Criando o jogador e a tela", 0.9f);
             PlayerAttack player = BuildPlayer();
@@ -152,11 +155,12 @@ public static class GameAssembler
             Set(game, "breakablesRoot", furniture);
             Set(game, "vitalPoints", vitals);
             GameHud hud = BuildHud(game, player, furniture.GetComponentsInChildren<Breakable>().Length);
-            BuildMap(hud.transform, player, furniture, vitals);
             BuildKey(game, hud, storeroom, furniture);
+            BuildAlarm(game, rooms, lamps);
 
             Progress("Criando o chefe", 0.95f);
-            BuildBoss(game, player, elevator, floor, BuildGuardPosts(furniture, vitals));
+            BossBrain boss = BuildBoss(game, hud, player, elevator, floor, BuildGuardPosts(furniture, vitals));
+            BuildMap(hud.transform, player, furniture, vitals, boss);
 
             EditorSceneManager.SaveScene(scene, scenePath);
             AddToBuild(scenePath);
@@ -183,7 +187,7 @@ public static class GameAssembler
         List<string> needed = new List<string>
         {
             "Relogio", "Caneca", "Papeis", "Extintor", "Marreta", "Chave", "Porta_folha", "Elevador_folha",
-            "Punho_direito", "Punho_esquerdo", "Extintor_na_mao", "Marreta_na_mao", "Chefe",
+            "Punho_direito", "Punho_esquerdo", "Extintor_na_mao", "Marreta_na_mao", "Chefe", "Alarme",
         };
         needed.AddRange(Rooms.Select(room => "Sala_" + room));
         foreach (Item item in Items)
@@ -193,7 +197,8 @@ public static class GameAssembler
         }
 
         List<string> missing = needed.Where(name => LoadModel(name) == null).Select(name => "Modelos/" + name).ToList();
-        missing.AddRange(MapPictures.Where(name => LoadPicture(name) == null).Select(name => "Imagens/" + name));
+        missing.AddRange(MapPictures.Append("Chefe_rosto").Where(name => LoadPicture(name) == null).Select(name => "Imagens/" + name));
+        missing.AddRange(ArrivalSounds.Where(name => Sound(name) == null).Select(name => "Sons/" + name));
         return missing.Count == 0 ||
                Refuse("Faltam arquivos na pasta " + root + ":\n" + string.Join(", ", missing) +
                       "\n\nBaixe a pasta Jogo inteira de novo e tente outra vez.");
@@ -421,9 +426,8 @@ public static class GameAssembler
         "servidor", "gerador", "cofre", "elevador", "exterior",
     };
 
-    static LockedDoor BuildRooms(out Elevator elevator, out NavMeshData floor)
+    static LockedDoor BuildRooms(Transform rooms, out Elevator elevator, out NavMeshData floor)
     {
-        Transform rooms = new GameObject("Salas").transform;
         foreach (string room in Rooms) SpawnModel("Sala_" + room, rooms, Vector3.zero, 180f);
         SpawnModel("Relogio", rooms, new Vector3(-5.45f, 2.25f, 4.5f), 180f);
 
@@ -443,6 +447,8 @@ public static class GameAssembler
         Set(elevator, "leftLeaf", SpawnModel("Elevador_folha", shaft.transform, new Vector3(14.1f, 0f, -6.45f), -90f).transform);
         Set(elevator, "rightLeaf", SpawnModel("Elevador_folha", shaft.transform, new Vector3(14.1f, 0f, -5.75f), -90f).transform);
         Set(elevator, "exit", Station(shaft.transform, "Saida", new Vector3(12.9f, 0f, -6.1f), -90f));
+        Set(elevator, "arriveSound", Sound("elevador_chega"));
+        Set(elevator, "doorSound", Sound("elevador_porta"));
         return elevator;
     }
 
@@ -814,7 +820,7 @@ public static class GameAssembler
         }
     }
 
-    static void BuildLights()
+    static Light[] BuildLights()
     {
         Transform lights = new GameObject("Luzes").transform;
 
@@ -827,9 +833,11 @@ public static class GameAssembler
         Put(sun.transform, lights, new Vector3(0f, 4f, 6f), Quaternion.LookRotation(new Vector3(-0.5f, -1.15f, -1.35f)));
 
         // Uma luz embaixo de cada luminária do teto
+        List<Light> lamps = new List<Light>();
         foreach (Vector3 lamp in Lamps)
         {
             Light light = new GameObject("Luminaria").AddComponent<Light>();
+            lamps.Add(light);
             light.type = LightType.Point;
             light.color = Hex("FFE6C4");
             light.intensity = 1.6f;
@@ -851,6 +859,63 @@ public static class GameAssembler
         volume.isGlobal = true;
         volume.priority = 1f;
         volume.sharedProfile = GetVisualProfile();
+        return lamps.ToArray();
+    }
+
+    // Sirenes com alto-falante, no alto das paredes: lugar e giro
+    static readonly (Vector3 place, float angle)[] Alarms =
+    {
+        (new Vector3(-5f, 2.5f, -4.7f), 180f), (new Vector3(5f, 2.5f, -4.7f), 180f),      // corredor
+        (new Vector3(6f, 2.5f, 0f), -90f), (new Vector3(6.9f, 2.5f, -10f), -90f),         // administrativo e recepção
+        (new Vector3(7.1f, 2.5f, -10f), 90f), (new Vector3(-2.1f, 2.5f, -10.5f), -90f),   // copa e almoxarifado
+        (new Vector3(-6.3f, 2.5f, 0f), -90f), (new Vector3(-6.1f, 2.5f, -11f), -90f),     // servidor e gerador
+        (new Vector3(6.3f, 2.5f, 0f), 90f),                                               // cofre
+    };
+
+    static readonly string[] ArrivalSounds =
+        { "apagao", "alarme", "elevador_chega", "elevador_porta", "chefe_bronca", "chefe_pedido" };
+
+    static void BuildAlarm(GameManager game, Transform rooms, Light[] lamps)
+    {
+        Transform parent = new GameObject("Alarme").transform;
+        List<Light> beacons = new List<Light>();
+        foreach ((Vector3 place, float angle) in Alarms)
+        {
+            Transform horn = SpawnModel("Alarme", parent, place, angle).transform;
+            Light light = new GameObject("Luz da sirene").AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = Hex("FF3B28");
+            light.intensity = 0f;
+            light.range = 8f;
+            light.enabled = false;                    // o OfficeAlarm acende
+            Put(light.transform, horn, new Vector3(0f, 0.1f, 0.5f), Quaternion.identity);
+            beacons.Add(light);
+        }
+
+        OfficeAlarm alarm = parent.gameObject.AddComponent<OfficeAlarm>();
+        Material lampGlow = GetMaterial(LampGlow);
+        Set(alarm, "game", game);
+        Set(alarm, "lamps", lamps);
+        Set(alarm, "ceilings", rooms.GetComponentsInChildren<Renderer>().Where(r => r.sharedMaterials.Contains(lampGlow)).ToArray());
+        Set(alarm, "lampGlow", lampGlow);
+        Set(alarm, "failureSound", Speaker(parent, "Som da queda de luz", Sound("apagao"), 0.8f, false));
+        Set(alarm, "beacons", beacons.ToArray());
+        Set(alarm, "domes", parent.GetComponentsInChildren<Renderer>());
+        Set(alarm, "beaconGlow", GetMaterial(BeaconGlow));
+        Set(alarm, "siren", Speaker(parent, "Som da sirene", Sound("alarme"), 0.4f, true));
+    }
+
+    // Som que se ouve igual no andar inteiro
+    static AudioSource Speaker(Transform parent, string name, AudioClip clip, float volume, bool loop)
+    {
+        AudioSource speaker = new GameObject(name).AddComponent<AudioSource>();
+        speaker.transform.SetParent(parent, false);
+        speaker.clip = clip;
+        speaker.volume = volume;
+        speaker.loop = loop;
+        speaker.playOnAwake = false;
+        speaker.spatialBlend = 0f;
+        return speaker;
     }
 
     static VolumeProfile GetVisualProfile()
@@ -975,7 +1040,7 @@ public static class GameAssembler
         return posts;
     }
 
-    static void BuildBoss(GameManager game, PlayerAttack player, Elevator elevator, NavMeshData floor, GuardPost[] posts)
+    static BossBrain BuildBoss(GameManager game, GameHud hud, PlayerAttack player, Elevator elevator, NavMeshData floor, GuardPost[] posts)
     {
         GameObject boss = new GameObject("Chefe");
         boss.transform.position = new Vector3(15.15f, 0f, -6.1f);        // dentro do elevador
@@ -1007,7 +1072,15 @@ public static class GameAssembler
         agent.stoppingDistance = 0.1f;
         agent.enabled = false;
 
+        BossVoice voice = boss.AddComponent<BossVoice>();
+        Set(voice, "game", game);
+        Set(voice, "hud", hud);
+        Set(voice, "mouth", Speaker(boss.transform, "Voz", null, 0.9f, false));
+        Set(voice, "threat", Sound("chefe_bronca"));
+        Set(voice, "plea", Sound("chefe_pedido"));
+
         BossBrain brain = boss.AddComponent<BossBrain>();
+        Set(brain, "voice", voice);
         Set(brain, "game", game);
         Set(brain, "elevator", elevator);
         Set(brain, "player", player.transform);
@@ -1016,6 +1089,7 @@ public static class GameAssembler
         Set(brain, "body", body);
         Set(brain, "agent", agent);
         Set(brain, "floor", floor);
+        return brain;
     }
 
     // Um estado para cada animação do modelo, sem setas entre eles: quem troca é o BossBrain
@@ -1084,6 +1158,13 @@ public static class GameAssembler
         Text messageText = Label(message, "Texto do aviso", "", 38, gold, TextAnchor.MiddleCenter, new Rect(0f, 0f, 1160f, 88f));
         message.gameObject.SetActive(false);
 
+        RectTransform speech = Panel(screen.transform, "Fala", bottom, new Vector2(0f, 272f), new Vector2(1160f, 184f));
+        RawImage face = Picture(speech, "Chefe_rosto", 152f, 152f);
+        Pin(face.rectTransform, speech, Vector2.zero, new Vector2(16f, 16f), new Vector2(152f, 152f));
+        Text speaker = Label(speech, "Quem fala", "", 28, gold, TextAnchor.MiddleLeft, new Rect(194f, 134f, 940f, 40f));
+        Text speechText = Label(speech, "Texto da fala", "", 38, cream, TextAnchor.MiddleLeft, new Rect(194f, 12f, 940f, 122f));
+        speech.gameObject.SetActive(false);
+
         RectTransform finished = Panel(screen.transform, "Final", middle, new Vector2(0f, 130f), new Vector2(1000f, 350f));
         Label(finished, "Titulo", "EMPRESA DESTRUÍDA", 76, gold, TextAnchor.MiddleCenter, new Rect(0f, 222f, 1000f, 110f));
         Text finishedText = Label(finished, "Resultado", "", 40, cream, TextAnchor.MiddleCenter, new Rect(0f, 92f, 1000f, 130f));
@@ -1103,16 +1184,19 @@ public static class GameAssembler
         Set(hud, "finished", finished.gameObject);
         Set(hud, "finishedText", finishedText);
         Set(hud, "finishedSound", Sound("sala_destruida"));
+        Set(hud, "speech", speech.gameObject);
+        Set(hud, "speakerText", speaker);
+        Set(hud, "speechText", speechText);
         SetLayer(screen, 5);   // camada UI do Unity
         return hud;
     }
 
     // A imagem do andar tem 25 pixels por metro e aparece na metade do tamanho, para continuar nítida em telas grandes
     static readonly string[] MapPictures =
-        { "Mapa_andar", "Mapa_cone", "Mapa_seta", "Mapa_servidor", "Mapa_gerador", "Mapa_cofre", "Mapa_destruido" };
+        { "Mapa_andar", "Mapa_cone", "Mapa_seta", "Mapa_servidor", "Mapa_gerador", "Mapa_cofre", "Mapa_destruido", "Mapa_chefe" };
 
     // Mapa no canto de cima, à esquerda. Durante o jogo, o Minimap gira e põe cada coisa no lugar.
-    static void BuildMap(Transform screen, PlayerAttack player, Transform furniture, Breakable[] vitals)
+    static void BuildMap(Transform screen, PlayerAttack player, Transform furniture, Breakable[] vitals, BossBrain boss)
     {
         GameObject corner = new GameObject("Mapa", typeof(RectTransform), typeof(RectMask2D));
         Pin((RectTransform)corner.transform, screen, new Vector2(0f, 1f), new Vector2(12f, -12f), new Vector2(480f, 480f));
@@ -1137,6 +1221,8 @@ public static class GameAssembler
             Picture(corner.transform, "Mapa_gerador", 32f, 32f),
             Picture(corner.transform, "Mapa_cofre", 32f, 32f),
         };
+        RawImage bossIcon = Picture(corner.transform, "Mapa_chefe", 36f, 36f);
+        bossIcon.gameObject.SetActive(false);
         RawImage arrow = Picture(corner.transform, "Mapa_seta", 32f, 32f);
 
         Minimap minimap = corner.AddComponent<Minimap>();
@@ -1149,6 +1235,8 @@ public static class GameAssembler
         Set(minimap, "player", player.transform);
         Set(minimap, "furniture", furniture);
         Set(minimap, "vitalPoints", vitals);
+        Set(minimap, "bossIcon", bossIcon);
+        Set(minimap, "boss", boss);
         SetLayer(corner, 5);
     }
 

@@ -16,6 +16,7 @@ public class Minimap : MonoBehaviour
     [SerializeField] RectTransform mark;                       // modelo da marca dos móveis
     [SerializeField] RawImage[] vitalIcons = new RawImage[0];  // na mesma ordem dos pontos vitais
     [SerializeField] Texture destroyedIcon;
+    [SerializeField] RawImage bossIcon;                        // aparece quando ele chega
     [SerializeField] float pixelsPerMeter = 12.5f;             // escala da planta: só mude se trocar a imagem
     [SerializeField] Vector2 center = new Vector2(0f, -5f);    // lugar da empresa (X e Z) que fica no meio da imagem
 
@@ -23,6 +24,7 @@ public class Minimap : MonoBehaviour
     [SerializeField] Transform player;
     [SerializeField] Transform furniture;                      // pai de tudo que quebra
     [SerializeField] Breakable[] vitalPoints = new Breakable[0];
+    [SerializeField] BossBrain boss;
 
     Vector2[] vitalSpots;
 
@@ -73,6 +75,9 @@ public class Minimap : MonoBehaviour
             Vector2 spot = turn * (vitalSpots[i] * zoom);
             vitalIcons[i].rectTransform.anchoredPosition = spot + shift;
         }
+
+        bossIcon.gameObject.SetActive(boss.Arrived);
+        bossIcon.rectTransform.anchoredPosition = (Vector2)(turn * (OnMap(boss.transform.position) * zoom)) + shift;
     }
 
     // Lugar na empresa, em metros -> lugar no mapa antes de girar, em pixels

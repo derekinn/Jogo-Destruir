@@ -23,10 +23,11 @@ public static class Harness{
  public static void Perdas(string onde,IEnumerable<GameObject> raizes){foreach(var g in Tudo(raizes))foreach(var o in g.comps.Cast<Object>().Append(g)){if(o.origem is null)continue;var agora=Foto(o);var salvo=o.gravado??Foto(o.origem);foreach(var (k,v) in agora)if(!Igual(v,salvo[k]))problemas.Add($"NAO GRAVADO  {onde}: {g.name}.{o.GetType().Name}.{k}");}}
 
  // --- cena
- static GameObject salva;public static string caminhoCena;
+ static Color[] ambSalvo;static GameObject salva;public static string caminhoCena;
  static GameObject Pacote(IEnumerable<GameObject> rs){Clone.quieto=true;var p=new GameObject("pacote");Clone.quieto=false;foreach(var r in rs){p.transform.kids.Add(r.transform);r.transform.parent_=p.transform;}var c=Clone.Faz(p);foreach(var r in rs)r.transform.parent_=null;return c;}
- public static void SalvaCena(string p){Perdas("cena",Mundo.raizes);Verifica("cena",Mundo.raizes);var d=p.Substring(0,p.LastIndexOf('/'));if(!AssetDatabase.pastas.Contains(d))throw new Exception("pasta nao existe "+d);salva=Pacote(Mundo.raizes.ToArray());caminhoCena=p;Directory.CreateDirectory(d);File.WriteAllText(p,"cena");}
+ public static void SalvaCena(string p){ambSalvo=new[]{RenderSettings.ambientSkyColor,RenderSettings.ambientEquatorColor,RenderSettings.ambientGroundColor};Perdas("cena",Mundo.raizes);Verifica("cena",Mundo.raizes);var d=p.Substring(0,p.LastIndexOf('/'));if(!AssetDatabase.pastas.Contains(d))throw new Exception("pasta nao existe "+d);salva=Pacote(Mundo.raizes.ToArray());caminhoCena=p;Directory.CreateDirectory(d);File.WriteAllText(p,"cena");}
  public static void Abre(int semente){foreach(var m in vivos.ToArray())Fim(m);vivos.Clear();Object.fila.Clear();AudioSource.tocou.Clear();UnityEngine.InputSystem.InputAction.valor.Clear();Physics.ignora.Clear();encostado.Clear();Time.time=0;dado=new(semente);
+  if(ambSalvo!=null){RenderSettings.ambientSkyColor=ambSalvo[0];RenderSettings.ambientEquatorColor=ambSalvo[1];RenderSettings.ambientGroundColor=ambSalvo[2];}
   Physics.Mudou();var c=Clone.Faz(salva);Mundo.raizes.Clear();foreach(var k in c.transform.kids){k.parent_=null;Mundo.raizes.Add(k.gameObject);}
   jogando=true;var ms=Mundo.raizes.SelectMany(g=>g.GetComponentsInChildren<MonoBehaviour>(true)).OrderBy(_=>dado.Next()).ToArray();foreach(var m in ms)Acorda(m);}
  static HashSet<(Collider,Collider)> encostado=new();
@@ -43,9 +44,10 @@ public static class Harness{
   foreach(var o in Object.fila.ToArray())Object.DestroyImmediate(o);Object.fila.Clear();UnityEngine.InputSystem.InputAction.novos.Clear();}
 
  // --- modelos
+ static float Dura(string f){var b=File.ReadAllBytes(f);int i=12,taxa=1;while(true){string id=System.Text.Encoding.ASCII.GetString(b,i,4);int n=BitConverter.ToInt32(b,i+4);if(id=="fmt ")taxa=BitConverter.ToInt32(b,i+16);if(id=="data")return n/(float)taxa;i+=8+n+(n&1);}}
  public static void Carrega(string json,string jogo,string raiz){var db=AssetDatabase.db;db.Clear();AssetDatabase.pastas.Clear();string ac="";foreach(var p in raiz.Split('/')){ac=ac==""?p:ac+"/"+p;AssetDatabase.pastas.Add(ac);}foreach(var p in new[]{"Modelos","Sons","Fontes","Imagens","Scripts","Editor"})AssetDatabase.pastas.Add(raiz+"/"+p);
   db["ProjectSettings/TagManager.asset"]=new TagManager{asset=true};db[raiz+"/Editor/GameAssembler.cs"]=new Object{asset=true,name="GameAssembler"};
-  foreach(var f in Directory.GetFiles(jogo+"/Sons","*.wav"))db[raiz+"/Sons/"+Path.GetFileName(f)]=new AudioClip{asset=true,name=Path.GetFileNameWithoutExtension(f)};
+  foreach(var f in Directory.GetFiles(jogo+"/Sons","*.wav"))db[raiz+"/Sons/"+Path.GetFileName(f)]=new AudioClip{asset=true,name=Path.GetFileNameWithoutExtension(f),length=Dura(f)};
   foreach(var f in Directory.GetFiles(jogo+"/Fontes","*.ttf"))db[raiz+"/Fontes/"+Path.GetFileName(f)]=new Font{asset=true,name=Path.GetFileNameWithoutExtension(f)};
   if(Directory.Exists(jogo+"/Imagens"))foreach(var f in Directory.GetFiles(jogo+"/Imagens","*.png"))db[raiz+"/Imagens/"+Path.GetFileName(f)]=new Texture2D{asset=true,name=Path.GetFileNameWithoutExtension(f)};
   var mats=new Dictionary<string,Material>();var doc=JsonDocument.Parse(File.ReadAllText(json)).RootElement;

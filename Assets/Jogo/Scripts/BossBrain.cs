@@ -15,6 +15,7 @@ public class BossBrain : MonoBehaviour
 
     [SerializeField] GameManager game;
     [SerializeField] Elevator elevator;
+    [SerializeField] BossVoice voice;
     [SerializeField] Transform player;
     [SerializeField] GuardPost[] posts = new GuardPost[0];   // um para cada ponto vital
 
@@ -25,6 +26,9 @@ public class BossBrain : MonoBehaviour
     [SerializeField] NavMeshData floor;       // por onde ele pode andar, criado pelo montador
     [SerializeField] float turnSpeed = 300f;  // graus por segundo
     [SerializeField] int doorDamage = 4;      // o mesmo da marreta
+    [SerializeField] float arrivalDelay = 2f; // o elevador só chega depois que a luz volta
+
+    public bool Arrived { get; private set; }   // já está no andar
 
     NavMeshDataInstance floorInstance;
     string playing;
@@ -59,8 +63,11 @@ public class BossBrain : MonoBehaviour
 
     IEnumerator ComeDown()
     {
+        yield return new WaitForSeconds(arrivalDelay);
+        Arrived = true;
         yield return elevator.Open();
 
+        voice.Plead();
         leaving = true;
         while (transform.position != elevator.Exit)
         {

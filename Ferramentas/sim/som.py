@@ -14,5 +14,8 @@ for t,nome,p,vol in F['sons']:
     pan=float(np.dot(d/dist,rot(q,[1,0,0]))) if dist>.05 else 0
     a=le(nome);k=int(t*sr);e=min(len(L)-k,len(a));th=(pan*.8+1)*np.pi/4
     L[k:k+e,0]+=a[:e]*g*np.cos(th)*1.414;L[k:k+e,1]+=a[:e]*g*np.sin(th)*1.414
+for f in F.get('fontes',[]):   # sons iguais no andar inteiro, com o volume de cada quadro
+    a=le(f['som']);m=int(len(f['vols'])/30*sr);x0=int(f['pula']*sr);ix=x0+np.arange(m);ix=ix%len(a) if f['loop'] else ix;x=np.where(ix<len(a),a[np.minimum(ix,len(a)-1)],0)*np.interp(np.arange(m)/sr*30,np.arange(len(f['vols'])),f['vols'])
+    b=min(m,int(.004*sr));x[-b:]*=np.linspace(1,0,b);k=int(f['v']/30*sr);e=min(len(L)-k,m);L[k:k+e]+=x[:e,None]
 print('pico',np.abs(L).max());L=np.tanh(L*.95)
 w=wave.open(sys.argv[1],'w');w.setnchannels(2);w.setsampwidth(2);w.setframerate(sr);w.writeframes((L*32000).astype(np.int16).tobytes());w.close()

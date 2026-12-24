@@ -23,10 +23,16 @@ public class GameHud : MonoBehaviour
     [SerializeField] Text finishedText;
     [SerializeField] AudioClip finishedSound;
 
+    [Header("Fala do chefe")]
+    [SerializeField] GameObject speech;
+    [SerializeField] Text speakerText, speechText;
+
     static readonly CultureInfo Brazil = new CultureInfo("pt-BR");
     InputAction restart;
     float pop;           // pulinho do número
     float messageEnds, finishedEnds;
+    string words;        // fala inteira; na tela, as letras vão aparecendo
+    float speechStarts, speechEnds, lettersPerSecond;
 
     void Awake() => restart = new InputAction("Recomeçar", InputActionType.Button, "<Keyboard>/r");
 
@@ -67,6 +73,13 @@ public class GameHud : MonoBehaviour
         if (messageBox.activeSelf && Time.time >= messageEnds) messageBox.SetActive(false);
         if (finished.activeSelf && Time.time >= finishedEnds) finished.SetActive(false);   // dá para continuar quebrando
 
+        if (speech.activeSelf)
+        {
+            int letters = Mathf.FloorToInt((Time.time - speechStarts) * lettersPerSecond);
+            speechText.text = words.Substring(0, Mathf.Clamp(letters, 0, words.Length));
+            if (Time.time >= speechEnds) speech.SetActive(false);
+        }
+
         // O número dá um pulinho a cada objeto quebrado
         pop = Mathf.MoveTowards(pop, 0f, 4f * Time.deltaTime);
         damageText.transform.localScale = Vector3.one * (1f + 0.12f * pop);
@@ -78,6 +91,19 @@ public class GameHud : MonoBehaviour
         messageText.text = message;
         messageBox.SetActive(true);
         messageEnds = Time.time + seconds;
+    }
+
+    // Fala do chefe, com o rosto dele. As letras aparecem no ritmo da voz.
+    public void BossSays(string speaker, string line, float voiceSeconds)
+    {
+        messageBox.SetActive(false);
+        speakerText.text = speaker;
+        speechText.text = "";
+        words = line;
+        speechStarts = Time.time;
+        speechEnds = Time.time + voiceSeconds + 2f;
+        lettersPerSecond = line.Length / (0.8f * voiceSeconds);
+        speech.SetActive(true);
     }
 
     void OnItemBroken(Breakable item)
@@ -100,6 +126,7 @@ public class GameHud : MonoBehaviour
         if (state != GameState.Won) return;
 
         messageBox.SetActive(false);
+        speech.SetActive(false);
         finished.SetActive(true);
         finishedEnds = Time.time + 12f;
         finishedText.text = "Prejuízo de R$ " + game.Damage.ToString("N0", Brazil) + "\n" + Compare(game.Damage, promisedRaise);

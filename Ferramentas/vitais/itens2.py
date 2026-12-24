@@ -261,3 +261,11 @@ def porta_aco():
         with Peca(f'dobradica_{k+1}',vel=(-.7,-.8,.4)): cyl(.045,.26,(-.665,-.07,z),M('escuro'),n=16)
 def elevador_folha():
     with Peca('folha'): box((.7,.045,2.2),(0,0,1.1),M('metal'),bev=.006); box((.5,.05,1.9),(0,0,1.1),M('BFC5CA'),bev=.012)
+# ------------------------------------------------------------ alarme
+def alarme():   # na parede, origem no centro da placa: luz vermelha em cima, corneta do alto-falante embaixo
+    with Peca('alarme'):
+        box((.3,.03,.5),(0,-.015,0),M('claro'),bev=.012,seg=3); [cyl(.012,.012,(x,-.034,z),M('metal'),rot=(rx,0,0),n=10,bev=0) for x in(-.125,.125) for z in(-.225,.225)]
+        box((.2,.19,.03),(0,-.115,.055),M('escuro'),bev=.008); cyl(.088,.03,(0,-.12,.083),M('medio'),n=28,bev=.006)
+        cyl(.072,.07,(0,-.12,.13),L('FF3B28',4),n=28,bev=0); bola(.072,(0,-.12,.165),L('FF3B28',4),(1,1,.85),28,14)
+        cyl(.055,.13,(0,-.09,-.11),M('claro'),rot=(rx,0,0),r2=.125,n=32,bev=0); tor(.125,.012,(0,-.156,-.11),M('claro'),rot=(rx,0,0),n=32)
+        cyl(.113,.006,(0,-.156,-.11),M('escuro'),rot=(rx,0,0),n=32,bev=0); bola(.045,(0,-.155,-.11),M('medio'),(1,.7,1),18,10)

@@ -27,6 +27,7 @@ cd sim && npm install && npm install --no-save playwright && npx playwright inst
 fake/compila.sh        # compila o jogo e os testes
 fake/roda.sh           # roda tudo, uns 20 segundos
 fake/roda.sh chefe     # só o chefe
+fake/roda.sh chegada   # só a chegada dele: luz, sirene, falas e elevador, nas seis ordens
 tc/confere.sh          # confere os tipos; na primeira vez baixa o código de referência do Unity
 ```
 
@@ -40,7 +41,7 @@ cd fake && dotnet bin/teste.dll foto q.json 2.5 -6.3 0 -2     # arquivo, x, z, g
 cd ../sim && ./tira.sh q.json saida.png "&som=10"
 ```
 
-Para vídeo, `dotnet bin/teste.dll filme chefe` grava a partida, `node filme.js 0 200 quadros` desenha os quadros e `python3 som.py som.wav` mistura o som.
+Para vídeo, `dotnet bin/teste.dll filme chefe` (ou `filme chegada`) grava a partida, `node filme.js 0 200 quadros` desenha os quadros e `python3 som.py som.wav` mistura o som.
 
 ## Mudar um modelo
 
@@ -49,6 +50,7 @@ python3 vitais/gera2.py saida quadro,sofa       # refaz só estes dois; os do ad
 python3 vitais/andar.py saida                   # refaz as salas
 python3 vitais/gera_chefe.py saida && python3 vitais/anima.py saida saida/Chefe.fbx
 python3 vitais/confere_chefe.py saida/Chefe.fbx
+python3 vitais/rosto_chefe.py saida/chefe.blend Chefe_rosto.png   # o rosto ao lado das falas
 python3 vitais/avesso.py saida/*.fbx            # procura faces viradas para dentro
 python3 vitais/malhas.py                        # depois de copiar para Assets/Jogo/Modelos
 ```
