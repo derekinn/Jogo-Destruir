@@ -7,7 +7,8 @@ public class BossVoice : MonoBehaviour
     [SerializeField] GameManager game;
     [SerializeField] GameHud hud;
     [SerializeField] AudioSource mouth;
-    [SerializeField] AudioClip threat, plea, complaint, dismissal;
+    [SerializeField] AudioClip threat, plea, complaint, dismissal, suspicion;
+    [SerializeField] BossBrain brain;
     [SerializeField] float threatDelay = 5.3f;   // espera a sirene terminar
 
     [Header("Pancadas")]
@@ -84,6 +85,13 @@ public class BossVoice : MonoBehaviour
 
     // Quando a luta final começa
     public void Dismiss() => Speak("CHEFE", "Agora é pessoal.\nEstá demitido!", dismissal);
+
+    // O jogador já achou metade das provas. Não interrompe outra fala.
+    public void NoticeEvidence()
+    {
+        if (!hud.BossIsSpeaking)
+            Speak(brain.Arrived ? "CHEFE" : "CHEFE, NO ALTO-FALANTE", "Quem está mexendo nos meus papéis?", suspicion);
+    }
 
     void Speak(string speaker, string words, AudioClip voice)
     {

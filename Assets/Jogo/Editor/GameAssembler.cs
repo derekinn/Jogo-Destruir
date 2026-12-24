@@ -157,17 +157,19 @@ public static class GameAssembler
             Set(game, "vitalPoints", vitals);
             GameHud hud = BuildHud(game, player, furniture.GetComponentsInChildren<Breakable>().Length);
             BuildKey(game, hud, storeroom, furniture);
+            EvidenceCase evidence = BuildEvidence(game, player, furniture);
             BuildAlarm(game, rooms, lamps);
 
             Progress("Criando o chefe", 0.95f);
             PlayerHealth health = BuildPlayerHealth(player, game);
             BossBrain boss = BuildBoss(game, hud, health, elevator, floor, BuildGuardPosts(furniture, vitals), furniture);
             BuildShields(vitals);
-            BuildMap(hud.transform, player, furniture, vitals, boss);
+            BuildMap(hud.transform, player, furniture, vitals, boss, evidence);
             BuildDefenseHud(hud, game, player, health, boss);
             BuildGunHud(hud, player.GetComponent<PlayerGun>());
             BuildRage(hud, game, player, health, boss);
-            BuildVictoryScreen(hud, game, player);
+            VictoryScreen ending = BuildVictoryScreen(hud, game, player, evidence);
+            BuildEvidenceHud(hud, game, player, boss, evidence, ending);
 
             EditorSceneManager.SaveScene(scene, scenePath);
             AddToBuild(scenePath);
@@ -629,6 +631,61 @@ public static class GameAssembler
         Set(drop, "key", key);
         Set(drop, "desks", furniture.GetComponentsInChildren<Breakable>()
                                     .Where(item => item.name == "Mesa" || item.name == "Escrivaninha").ToArray());
+    }
+
+    // ------------------------------------------------------------------ provas
+
+    // Uma prova por sala. O texto de cada papel está aqui; as contas fecham em R$ 120.000.
+    static EvidenceCase BuildEvidence(GameManager game, PlayerAttack player, Transform furniture)
+    {
+        Transform all = new GameObject("Provas").transform;
+        Evidence[] evidence =
+        {
+            AddEvidence(all, "E-MAIL IMPRESSO", "R$ 120.000", "Dentro de uma mesa\ndo administrativo",
+                        "Diretoria: a verba do reajuste saiu.\nDá R$ 500 por mês para cada um dos 20.\nPode avisar a equipe.\nChefe: deixa que eu aviso.",
+                        HidingPlaces(furniture, "Administrativo", "Mesa", "Escrivaninha")),
+            AddEvidence(all, "CONCESSIONÁRIA", "R$ 80.000", "Em algum móvel\nda recepção",
+                        "Um carro vermelho, zero, com teto solar\ne banco que esquenta.\nPago com: verba do reajuste.\nEntregar na garagem, vaga 1.",
+                        HidingPlaces(furniture, "Recepcao", "Balcao", "Sofa", "Mesa_centro")),
+            AddEvidence(all, "AÇOUGUE DO ZÉ", "R$ 8.000", "Em algum móvel\nda copa",
+                        "Picanha para o churrasco da chefia.\nObservação do cliente:\na equipe não foi convidada.\nDizer que é reunião.",
+                        HidingPlaces(furniture, "Copa", "Geladeira", "Bancada", "Mesa_copa")),
+            AddEvidence(all, "MOLDURAS E CIA.", "R$ 2.000", "Atrás de um quadro\ndo corredor",
+                        "6 quadros de funcionário do mês.\nFoto: a mesma em todos.\nModelo: o próprio cliente.",
+                        HidingPlaces(furniture, "Corredor", "Quadro")),
+            AddEvidence(all, "TROFÉUS E PLACAS", "R$ 5.000", "Numa estante ou caixa\ndo almoxarifado",
+                        "Placa de tiro ao alvo.\nGravar: 1º lugar, o chefe.\nData da competição: não houve.\nOutros inscritos: também não.",
+                        HidingPlaces(furniture, "Almoxarifado", "Estante", "Caixa_papelao")),
+            AddEvidence(all, "CADERNO DO CHEFE", "R$ 25.000", "Dentro do cofre",
+                        "Verba do reajuste: 120.000.\nCarro 80.000, picanha 8.000,\nquadros 2.000, placa 5.000.\nPara a equipe: nada. O resto é meu:",
+                        HidingPlaces(furniture, "Pontos vitais", "Cofre")),
+        };
+
+        EvidenceCase folder = game.gameObject.AddComponent<EvidenceCase>();
+        Set(folder, "game", game);
+        Set(folder, "player", player.transform);
+        Set(folder, "evidence", evidence);
+        return folder;
+    }
+
+    static Breakable[] HidingPlaces(Transform furniture, string room, params string[] models) =>
+        furniture.Find(room).GetComponentsInChildren<Breakable>().Where(item => models.Contains(item.name)).ToArray();
+
+    static Evidence AddEvidence(Transform parent, string title, string amount, string hint, string text, Breakable[] places)
+    {
+        GameObject envelope = new GameObject("Prova: " + title);
+        envelope.transform.SetParent(parent, false);
+        AddTrigger(envelope, new Vector3(0f, -0.3f, 0f), new Vector3(1.2f, 2f, 1.2f));
+        SpawnModel("Prova", envelope.transform, Vector3.zero, 0f).transform.localScale = Vector3.one * 1.25f;
+        Evidence proof = envelope.AddComponent<Evidence>();
+        Set(proof, "title", title);
+        Set(proof, "amount", amount);
+        Set(proof, "hint", hint);
+        Set(proof, "text", text);
+        Set(proof, "hidingPlaces", places);
+        Set(proof, "sound", Sound("prova"));
+        envelope.SetActive(false);
+        return proof;
     }
 
     // ------------------------------------------------------------------ móveis
@@ -1198,6 +1255,7 @@ public static class GameAssembler
         Set(voice, "plea", Sound("chefe_pedido"));
         Set(voice, "complaint", Sound("chefe_custo"));
         Set(voice, "dismissal", Sound("chefe_demitido"));
+        Set(voice, "suspicion", Sound("chefe_papeis"));
         Set(voice, "hurtSounds", Sounds("chefe_apanha"));
         Set(voice, "fallSound", Sound("chefe_cai"));
 
@@ -1211,6 +1269,7 @@ public static class GameAssembler
 
         BossBrain brain = boss.AddComponent<BossBrain>();
         Set(brain, "voice", voice);
+        Set(voice, "brain", brain);
         Set(brain, "game", game);
         Set(brain, "elevator", elevator);
         Set(brain, "health", health);
@@ -1288,9 +1347,9 @@ public static class GameAssembler
         Text promptText = Label(prompt, "Texto da mira", "", 28, cream, TextAnchor.MiddleCenter, new Rect(0f, 0f, 400f, 58f));
         prompt.gameObject.SetActive(false);
 
-        RectTransform hint = Panel(screen.transform, "Dica", bottom, new Vector2(0f, 60f), new Vector2(1640f, 84f));
-        Label(hint, "Texto", "WASD anda   •   Botão esquerdo bate (pode segurar)   •   Botão direito pega e arremessa   •   Segure R para recomeçar", 32, cream,
-              TextAnchor.MiddleCenter, new Rect(0f, 0f, 1640f, 84f));
+        RectTransform hint = Panel(screen.transform, "Dica", bottom, new Vector2(0f, 36f), new Vector2(1040f, 120f));
+        Label(hint, "Texto", "WASD anda   •   Botão esquerdo bate (pode segurar)\nBotão direito pega e arremessa   •   Segure R para recomeçar", 32, cream,
+              TextAnchor.MiddleCenter, new Rect(0f, 0f, 1040f, 120f));
 
         RectTransform message = Panel(screen.transform, "Aviso", bottom, new Vector2(0f, 168f), new Vector2(1160f, 88f));
         Text messageText = Label(message, "Texto do aviso", "", 38, gold, TextAnchor.MiddleCenter, new Rect(0f, 0f, 1160f, 88f));
@@ -1341,7 +1400,7 @@ public static class GameAssembler
         Image lifeBar = Bar(life, "Barra da vida", new Vector2(22f, 22f), new Vector2(286f, 24f), Hex("6BC46D"));
         life.gameObject.SetActive(false);
 
-        RectTransform duel = Panel(screen, "Chefe", Vector2.one, new Vector2(-36f, -184f), new Vector2(470f, 118f));
+        RectTransform duel = Panel(screen, "Chefe", Vector2.one, new Vector2(-36f, -254f), new Vector2(470f, 118f));
         Text bossText = Label(duel, "Situacao", "Derrube o chefe", 34, gold, TextAnchor.MiddleCenter, new Rect(0f, 58f, 470f, 50f));
         Image bossBack = Bar(duel, "Fundo do chefe", new Vector2(35f, 24f), new Vector2(400f, 22f), empty);
         Image bossBar = Bar(duel, "Barra do chefe", new Vector2(35f, 24f), new Vector2(400f, 22f), gold);
@@ -1446,8 +1505,81 @@ public static class GameAssembler
         SetLayer(lines.gameObject, 5);
     }
 
-    // Um pedido de aumento em papel, que leva o carimbo quando o chefe cai
-    static void BuildVictoryScreen(GameHud hud, GameManager game, PlayerAttack player)
+    // Quantas provas já apareceram, o papel de quem acabou de achar uma e a pasta aberta com o Tab
+    static void BuildEvidenceHud(GameHud hud, GameManager game, PlayerAttack player, BossBrain boss, EvidenceCase evidence, VictoryScreen ending)
+    {
+        Color gold = Hex("F0BE3C"), cream = Hex("FFF6E0");
+        Vector2 middle = new Vector2(0.5f, 0.5f);
+        RectTransform count = Panel(hud.transform, "Provas", Vector2.one, new Vector2(-36f, -180f), new Vector2(470f, 62f));
+        Text counter = Label(count, "Quantas", "Provas (Tab): 0 de " + evidence.Total, 32, gold, TextAnchor.MiddleCenter, new Rect(0f, 0f, 470f, 62f));
+
+        count.SetAsFirstSibling();   // o jornal do final passa por cima
+
+        RectTransform found = Panel(hud.transform, "Prova achada", new Vector2(1f, 0.5f), new Vector2(-36f, -60f), new Vector2(580f, 372f));
+        EvidencePage newPage = BuildPage(found, false);
+
+        RectTransform folder = Panel(hud.transform, "Pasta", middle, Vector2.zero, new Vector2(1860f, 1044f));
+        folder.GetComponent<Image>().color = Hex("B98645");
+        Label(folder, "Titulo da pasta", "PARA ONDE FOI O AUMENTO?", 60, cream, TextAnchor.MiddleCenter, new Rect(0f, 912f, 1860f, 100f));
+        Label(folder, "Como fecha", "Solte o Tab para fechar", 30, cream, TextAnchor.MiddleCenter, new Rect(0f, 16f, 1860f, 50f));
+        EvidencePage[] pages = new EvidencePage[evidence.Total];
+        for (int i = 0; i < pages.Length; i++)
+        {
+            Vector2 corner = new Vector2(36f + 604f * (i % 3), i < 3 ? 500f : 92f);
+            RectTransform place = Panel(folder, "Papel " + (i + 1), Vector2.zero, corner, new Vector2(580f, 372f));
+            pages[i] = BuildPage(place, true);
+        }
+
+        EvidenceHud view = hud.gameObject.AddComponent<EvidenceHud>();
+        Set(view, "evidence", evidence);
+        Set(view, "game", game);
+        Set(view, "hud", hud);
+        Set(view, "boss", boss.GetComponent<BossVoice>());
+        Set(view, "ending", ending);
+        Set(view, "counterText", counter);
+        Set(view, "folder", folder.gameObject);
+        Set(view, "pages", pages);
+        Set(view, "newPage", newPage);
+        Set(view, "sounds", Speaker(player.transform, "Papel", null, 0.8f, false));
+        Set(view, "openSound", Sound("pasta"));
+        Set(view, "completeSound", Sound("pasta_completa"));
+        found.gameObject.SetActive(false);
+        folder.gameObject.SetActive(false);
+        foreach (Component part in new Component[] { count, found, folder }) SetLayer(part.gameObject, 5);
+    }
+
+    // Papel de 580 x 372. O lugar na pasta também tem o vazio, com a dica de onde procurar.
+    static EvidencePage BuildPage(RectTransform place, bool inFolder)
+    {
+        Color ink = Hex("2B2F36"), red = Hex("C0392B");
+        place.GetComponent<Image>().color = inFolder ? new Color(0.2f, 0.12f, 0.05f, 0.35f) : new Color(0f, 0f, 0f, 0f);
+
+        RectTransform paper = Panel(place, "Folha", Vector2.zero, Vector2.zero, new Vector2(580f, 372f));
+        paper.GetComponent<Image>().color = Hex("FFF6E0");
+        paper.GetComponent<Image>().pixelsPerUnitMultiplier = 1f;
+        Text title = Label(paper, "Titulo", "", 36, ink, TextAnchor.MiddleLeft, new Rect(30f, 304f, 520f, 54f));
+        Bar(paper, "Linha", new Vector2(30f, 298f), new Vector2(520f, 4f), ink);
+        Text body = Label(paper, "Texto", "", 27, ink, TextAnchor.MiddleLeft, new Rect(30f, 86f, 520f, 200f));
+        Text amount = Label(paper, "Valor", "", 46, red, TextAnchor.MiddleLeft, new Rect(30f, 16f, 520f, 66f));
+
+        EvidencePage page = place.gameObject.AddComponent<EvidencePage>();
+        Set(page, "paper", paper.gameObject);
+        Set(page, "titleText", title);
+        Set(page, "bodyText", body);
+        Set(page, "amountText", amount);
+        if (!inFolder) return page;
+
+        RectTransform blank = new GameObject("Falta", typeof(RectTransform)).GetComponent<RectTransform>();
+        Pin(blank, place, Vector2.zero, Vector2.zero, new Vector2(580f, 372f));
+        Label(blank, "Interrogacao", "?", 130, Hex("F0BE3C"), TextAnchor.MiddleCenter, new Rect(0f, 170f, 580f, 170f));
+        Text hint = Label(blank, "Onde procurar", "", 34, Hex("FFF6E0"), TextAnchor.MiddleCenter, new Rect(0f, 50f, 580f, 110f));
+        Set(page, "blank", blank.gameObject);
+        Set(page, "hintText", hint);
+        return page;
+    }
+
+    // Um pedido de aumento em papel, que leva o carimbo quando o chefe cai. Com todas as provas, um jornal.
+    static VictoryScreen BuildVictoryScreen(GameHud hud, GameManager game, PlayerAttack player, EvidenceCase evidence)
     {
         Color ink = Hex("2B2F36"), pencil = Hex("6B6459");
         RectTransform paper = Panel(hud.transform, "Final", new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(1040f, 620f));
@@ -1460,11 +1592,33 @@ public static class GameAssembler
         Text request = Label(paper, "Valor pedido", "", 40, ink, TextAnchor.MiddleLeft, new Rect(60f, 416f, 920f, 56f));
         Text damage = Label(paper, "Prejuizo final", "", 40, ink, TextAnchor.MiddleLeft, new Rect(60f, 356f, 920f, 56f));
         Text raise = Label(paper, "Comparacao", "", 40, ink, TextAnchor.MiddleLeft, new Rect(60f, 296f, 920f, 56f));
+        Text proofs = Label(paper, "Provas achadas", "", 40, ink, TextAnchor.MiddleLeft, new Rect(60f, 196f, 380f, 56f));
+        Label(paper, "Convite", "Quem achar todas\nmuda esta história", 30, pencil, TextAnchor.MiddleLeft, new Rect(60f, 96f, 380f, 96f));
         RawImage stamp = Picture(paper, "Carimbo", 520f, 260f);
         stamp.rectTransform.anchoredPosition = new Vector2(200f, -110f);
         stamp.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 7f);
         Label(paper, "Recomeco", "Aperte R para jogar de novo ou continue quebrando", 30, pencil, TextAnchor.MiddleCenter, new Rect(0f, 14f, 1040f, 50f));
         paper.gameObject.SetActive(false);
+
+        RectTransform news = Panel(hud.transform, "Jornal", new Vector2(0.5f, 0.5f), new Vector2(0f, -90f), new Vector2(1200f, 860f));
+        news.GetComponent<Image>().color = Hex("EFE6CF");
+        news.GetComponent<Image>().pixelsPerUnitMultiplier = 1f;
+        Label(news, "Nome do jornal", "DIÁRIO DA FIRMA", 76, ink, TextAnchor.MiddleCenter, new Rect(0f, 744f, 1200f, 100f));
+        Bar(news, "Linha de cima", new Vector2(50f, 738f), new Vector2(1100f, 6f), ink);
+        Label(news, "Edicao", "Edição extra   •   Leia antes que o chefe leia", 28, pencil, TextAnchor.MiddleCenter, new Rect(0f, 694f, 1200f, 42f));
+        Bar(news, "Linha de baixo", new Vector2(50f, 688f), new Vector2(1100f, 3f), ink);
+        Label(news, "Manchete", "AUMENTO DA EQUIPE VIROU\nCARRO DO CHEFE", 66, ink, TextAnchor.MiddleCenter, new Rect(0f, 474f, 1200f, 206f));
+        RawImage photo = Picture(news, "Jornal_chefe", 380f, 380f);
+        Pin(photo.rectTransform, news, Vector2.zero, new Vector2(50f, 78f), new Vector2(380f, 380f));
+        Label(news, "Noticia", "Seis provas mostram para onde foram os\nR$ 120.000 do reajuste: carro, picanha,\nquadros e um troféu que ele deu a si mesmo.\nA equipe vai receber tudo, com atrasados.", 32, ink,
+              TextAnchor.MiddleLeft, new Rect(466f, 236f, 690f, 222f));
+        Text newsDamage = Label(news, "Prejuizo no jornal", "", 34, ink, TextAnchor.MiddleLeft, new Rect(466f, 158f, 690f, 56f));
+        Label(news, "Opiniao", "\"Valeu cada centavo\", diz a equipe.", 32, pencil, TextAnchor.MiddleLeft, new Rect(466f, 108f, 690f, 50f));
+        RawImage firedStamp = Picture(news, "Carimbo_demissao", 340f, 170f);
+        firedStamp.rectTransform.anchoredPosition = new Vector2(-362f, -278f);
+        firedStamp.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 11f);
+        Label(news, "Recomeco do jornal", "Aperte R para jogar de novo ou continue quebrando", 30, pencil, TextAnchor.MiddleCenter, new Rect(0f, 14f, 1200f, 50f));
+        news.gameObject.SetActive(false);
 
         VictoryScreen victory = hud.gameObject.AddComponent<VictoryScreen>();
         Set(victory, "game", game);
@@ -1475,9 +1629,16 @@ public static class GameAssembler
         Set(victory, "damageText", damage);
         Set(victory, "raiseText", raise);
         Set(victory, "stamp", stamp);
+        Set(victory, "evidenceText", proofs);
+        Set(victory, "evidence", evidence);
+        Set(victory, "newspaper", news.gameObject);
+        Set(victory, "newspaperDamageText", newsDamage);
+        Set(victory, "newspaperStamp", firedStamp);
         Set(victory, "paperSound", Sound("sala_destruida"));
         Set(victory, "stampSound", Sound("carimbo"));
         SetLayer(paper.gameObject, 5);
+        SetLayer(news.gameObject, 5);
+        return victory;
     }
 
     static Image Bar(RectTransform parent, string name, Vector2 position, Vector2 size, Color color)
@@ -1515,7 +1676,7 @@ public static class GameAssembler
         { "Mapa_andar", "Mapa_cone", "Mapa_seta", "Mapa_servidor", "Mapa_gerador", "Mapa_cofre", "Mapa_destruido", "Mapa_chefe" };
 
     // Mapa no canto de cima, à esquerda. Durante o jogo, o Minimap gira e põe cada coisa no lugar.
-    static void BuildMap(Transform screen, PlayerAttack player, Transform furniture, Breakable[] vitals, BossBrain boss)
+    static void BuildMap(Transform screen, PlayerAttack player, Transform furniture, Breakable[] vitals, BossBrain boss, EvidenceCase evidence)
     {
         GameObject corner = new GameObject("Mapa", typeof(RectTransform), typeof(RectMask2D));
         Pin((RectTransform)corner.transform, screen, new Vector2(0f, 1f), new Vector2(12f, -12f), new Vector2(480f, 480f));
@@ -1540,6 +1701,12 @@ public static class GameAssembler
             Picture(corner.transform, "Mapa_gerador", 32f, 32f),
             Picture(corner.transform, "Mapa_cofre", 32f, 32f),
         };
+        RawImage[] envelopes = new RawImage[evidence.Total];
+        for (int i = 0; i < envelopes.Length; i++)
+        {
+            envelopes[i] = Picture(corner.transform, "Mapa_prova", 28f, 28f);
+            envelopes[i].gameObject.SetActive(false);
+        }
         RawImage bossIcon = Picture(corner.transform, "Mapa_chefe", 36f, 36f);
         bossIcon.gameObject.SetActive(false);
         RawImage arrow = Picture(corner.transform, "Mapa_seta", 32f, 32f);
@@ -1556,6 +1723,8 @@ public static class GameAssembler
         Set(minimap, "vitalPoints", vitals);
         Set(minimap, "bossIcon", bossIcon);
         Set(minimap, "boss", boss);
+        Set(minimap, "evidenceIcons", envelopes);
+        Set(minimap, "evidence", Enumerable.Range(0, evidence.Total).Select(i => evidence[i]).ToArray());
         SetLayer(corner, 5);
     }
 
@@ -1686,6 +1855,9 @@ public static class GameAssembler
                 break;
             case float amount:
                 property.floatValue = amount;
+                break;
+            case string words:
+                property.stringValue = words;
                 break;
             case bool flag:
                 property.boolValue = flag;

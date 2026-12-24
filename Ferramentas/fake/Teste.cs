@@ -138,7 +138,7 @@ static partial class Teste{
    if(espera>=318&&r.tFala<1)certo=AudioSource.tocou["chefe_pedido"]==1&&!fala.activeInHierarchy&&MathF.Abs(Nivel()-.62f)<.001f;Ok(certo,$"segundo ponto {espera/60f:F2} s depois do primeiro: {(antes==1?"a ameaca ja tinha comecado":"so a fala do elevador")}");}
   // recomecar no meio do alarme volta tudo ao normal
   Abre(102);float amb=Amb();Quebra(A("Cofre"));for(int i=0;i<150;i++)Harness.Quadro();Abre(103);Ok(Nivel()==1&&MathF.Abs(Amb()-amb)<1e-4f&&!siren.isPlaying&&verm.All(l=>!l.enabled)&&Originais(),"recomecar no meio do alarme volta tudo ao normal");
-  Ok(Todos<AudioSource>().Count==3&&Todos<AudioSource>().All(s=>!s.playOnAwake&&s.spatialBlend==0),"nenhum som toca sozinho ao abrir a cena");
+  Ok(Todos<AudioSource>().Count==4&&Todos<AudioSource>().All(s=>!s.playOnAwake&&s.spatialBlend==0),"nenhum som toca sozinho ao abrir a cena");
   // as sirenes ficam encostadas na parede, abaixo do teto e sem nada na frente
   foreach(var d in Campo<Renderer[]>(al,"domes")){var p=d.transform.position;var f=d.transform.forward;bool livre=!Physics.Todos().OfType<BoxCollider>().Any(k=>!k.isTrigger&&Harness.DistCaixa(k,p+f*.3f)<.2f&&k.name!="Teto"),parede=Physics.Todos().OfType<BoxCollider>().Any(k=>k.gameObject.layer==0&&Harness.DistCaixa(k,p-f*.05f)<.001f);if(!livre||!parede)Ok(false,$"sirene em {p}: livre {livre}, na parede {parede}");}Ok(true,"nove sirenes presas na parede, com a frente livre");}
  static void FotosChefe(){Harness.Abre(80);Harness.Quadro();var bb=Um<BossBrain>();var b=bb.transform;var an=Campo<Animator>(bb,"animator");var pc=Um<PlayerController>();Breakable A(string n)=>Todos<Breakable>().FirstOrDefault(x=>x.name==n);
@@ -180,7 +180,7 @@ static partial class Teste{
   int antes=Marcas(mm).Count;var mesa=Todos<Breakable>().First(b=>b.name=="Mesa");Quebra(mesa);Harness.Quadro();Ok(antes-Marcas(mm).Count==3,"mesa quebrada some do mapa com o computador e o telefone");
   for(int i=0;i<3;i++){Ok(ic[i].texture.name==new[]{"Mapa_servidor","Mapa_gerador","Mapa_cofre"}[i]&&vit[i].name==new[]{"Servidor","Gerador","Cofre"}[i],"icone "+vit[i].name);Quebra(vit[i]);Harness.Quadro();Ok(ic.Count(x=>x.texture.name=="Mapa_destruido")==i+1&&ic[i].texture.name=="Mapa_destruido","vira X quando cai, e so ele");}
   foreach(var b in Todos<Breakable>())if(!b.IsBroken)Quebra(b);for(int i=0;i<3;i++)Harness.Quadro();Ok(Marcas(mm).Count==0&&g.Remaining==0,"tudo quebrado, mapa limpo");
-  foreach(var (k,v) in AssetImporter.todos){var t=(TextureImporter)v;if(t.salvou!=1||t.textureCompression!=TextureImporterCompression.Uncompressed)Ok(false,"imagem importada errado: "+k);}Ok(AssetImporter.todos.Count==12,"doze imagens sem compressao, importadas uma vez so");
+  foreach(var (k,v) in AssetImporter.todos){var t=(TextureImporter)v;if(t.salvou!=1||t.textureCompression!=TextureImporterCompression.Uncompressed)Ok(false,"imagem importada errado: "+k);}Ok(AssetImporter.todos.Count==15,"quinze imagens sem compressao, importadas uma vez so");
   // chao livre com todas as portas no chao, para comparar com a imagem do mapa
   Harness.Abre(51);Harness.Quadro();foreach(var b in Todos<Breakable>())if(b.name.StartsWith("Porta_")||b.name=="Grade")Quebra(b);Harness.Quadro();var ld=Um<LockedDoor>();ld.Unlock();pc=Um<PlayerController>();ZeraMapa();pc.transform.position=new Vector3(-4,0,-6.4f);for(int i=0;i<80;i++)Harness.Quadro();
   var livre=Alcance(pc);File.WriteAllText(Aqui+"livre.json","["+string.Join(",",livre.Select(q=>$"[{N(q.Item1*P)},{N(q.Item2*P)}]"))+"]");Console.WriteLine($"  chao livre: {livre.Count} pontos");ZeraMapa();}
@@ -239,7 +239,7 @@ static partial class Teste{
  static string ChefeJson(){var b=Todos<BossBrain>().FirstOrDefault();if(b==null)return "null";var a=Campo<Animator>(b,"animator");var h=a.historia;return $"{{\"p\":{V(a.transform.position)},\"q\":{Q(a.transform.rotation)},\"clipe\":{S(a.estado??"Parado")},\"t\":{N(a.tempo)},\"n\":{h.Count},\"desde\":{N(h.Count>0?Time.time-h[^1].Item1:9)}}}";}
  // ---------- filme: o jogo de verdade rodando com um jogador ensaiado
  static Dictionary<GameObject,int> ids=new();static int Id(GameObject g){if(!ids.TryGetValue(g,out int i))ids[g]=i=ids.Count;return i;}
- static void Filme(string arq,bool mapa=false,bool comChefe=false,bool chegada=false,bool defesa=false,bool luta=false,bool armas=false,bool raiva=false){ZeraMapa();CharacterController.corpo=raiva;
+ static void Filme(string arq,bool mapa=false,bool comChefe=false,bool chegada=false,bool defesa=false,bool luta=false,bool armas=false,bool raiva=false,bool provas=false){ZeraMapa();CharacterController.corpo=raiva;
   Harness.Abre(5);ids.Clear();Harness.Quadro();if(mapa){Um<PlayerAttack>().PickUp(Tool.Sledgehammer);Um<GameHud>().Say("Destrua os três pontos vitais: servidor, gerador e cofre",6f);Harness.Quadro();}AudioSource.lista.Clear();var pc=Um<PlayerController>();var at=Um<PlayerAttack>();var hud=Um<GameHud>();var cam=Camera.main.transform;
   Exporta(Aqui+"filme_cena.json");Harness.jogando=true;var malhas=Malhas();foreach(var m in malhas)Id(m.gameObject);
   var pos=new Dictionary<GameObject,(Vector3,Quaternion)>();foreach(var m in malhas)pos[m.gameObject]=(m.transform.position,m.transform.rotation);var fis=Todos<Rigidbody>().ToDictionary(r=>r.gameObject,r=>!r.isKinematic);
@@ -269,7 +269,18 @@ static partial class Teste{
   void Ataca(Breakable b,Vector3 pf,int mostra=99){var c=Cel(pf);if(Mira(pc,b,new HashSet<(int,int)>{c},out var p,out var d,true)==0)throw new Exception("filme: sem mira em "+b.name);var alvo=new Vector3(p.x,1.65f,p.z)+d*1.6f;Vai(p,alvo,260,.1f);for(int i=0;i<10;i++)Quadro(alvo,p,false);
    int g=0;void C(Tool _)=>g++;at.Swung+=C;int n=0;while(!b.morto&&n++<3000){int falta=(Campo<int>(b,"toughness")+new[]{1,2,4}[(int)at.Current]-1)/new[]{1,2,4}[(int)at.Current];oculto=g>mostra&&falta>mostra;Quadro(alvo,p,true);}oculto=false;at.Swung-=C;for(int i=0;i<10;i++)Quadro(alvo,p,false);}
   Breakable B(string n,float x,float z)=>Todos<Breakable>().Where(b=>b.name==n).OrderBy(b=>(b.transform.position-new Vector3(x,0,z)).magnitude).First();
-  if(raiva){var bb=Um<BossBrain>();var bh=Um<BossHealth>();var rv=Raiva();int n;
+  if(provas){int n;var ca=Pasta();
+   // 1. o quadro do corredor esconde uma prova
+   oculto=true;for(int i=0;i<500;i++)Quadro(new Vector3(0,1.5f,-7.6f),null,false);var e=ca[3];var q=Todos<Breakable>().Where(b=>b.name=="Quadro"&&b.transform.position.z is <-4.4f and >-8).OrderBy(b=>MathF.Abs(b.transform.position.x-2.5f)).First();Poe(e,"hidingPlace",q);
+   Mira(pc,q,Alcance(pc),out var pf,out var df,true);var olha=pf+Vector3.up*1.65f+df*1.6f;Corta(pf-new Vector3(df.x,0,df.z)*.9f,olha);for(int i=0;i<4;i++)Quadro(olha,null,false);oculto=false;for(int i=0;i<14;i++)Quadro(olha,null,false);Ataca(q,pf);
+   for(int i=0;i<34;i++)Quadro(e.transform.position,null,false);n=0;while(!e.Collected&&n++<60)Quadro(e.transform.position+Vector3.up*.1f,e.transform.position,false);for(int i=0;i<170;i++)Quadro(new Vector3(6,1.5f,-6.1f),null,false);
+   // 2. a pasta no Tab
+   oculto=true;Acha(pc,0);Acha(pc,1);Corta(new Vector3(-9,0,-6.1f),new Vector3(8,1.4f,-6.1f));for(int i=0;i<700;i++)Quadro(new Vector3(8,1.4f,-6.1f),null,false);oculto=false;for(int i=0;i<8;i++)Quadro(new Vector3(8,1.4f,-6.1f),null,false);InputAction.valor["Pasta"]=true;for(int i=0;i<200;i++)Quadro(new Vector3(8,1.4f,-6.1f),null,false);InputAction.valor["Pasta"]=false;for(int i=0;i<8;i++)Quadro(new Vector3(8,1.4f,-6.1f),null,false);
+   // 3. as seis na mao e o chefe cai
+   oculto=true;at.PickUp(Tool.Sledgehammer);foreach(var x in Portas3)if(Todos<Breakable>().Any(b=>b.name==x))Quebra(Acha(x));foreach(var x in new[]{"Servidor","Gerador"})Quebra(Acha(x));for(int i=2;i<5;i++)if(!ca[i].Collected)Acha(pc,i);var bb=Um<BossBrain>();var bh=Um<BossHealth>();pc.transform.position=new Vector3(4.6f,0,-9.4f);n=0;while((!bb.OnGuard||Um<GameHud>().BossIsSpeaking)&&n++<3600)Quadro(new Vector3(4.6f,1.4f,-7),null,false);for(int i=0;i<3;i++)bh.TakeHit(4);for(int i=0;i<30;i++)Quadro(new Vector3(4.6f,1.4f,-7),null,false);Quebra(Acha("Cofre"));Quadro(new Vector3(4.6f,1.4f,-7),null,false);Acha(pc,5);
+   n=0;while((!bh.Ready||Um<GameHud>().BossIsSpeaking)&&n++<900){Um<PlayerHealth>().enabled=true;pc.transform.position=new Vector3(0,0,-6.1f);Quadro(new Vector3(8,1.4f,-6.1f),null,false);}while(bh.Health>4)bh.TakeHit(4);var pe=bb.transform.position;var lado=new Vector3(10,0,-3.6f)-pe;lado.y=0;Corta(pe+lado.normalized*1.9f,pe+Vector3.up*1.2f);for(int i=0;i<2;i++)Quadro(bb.transform.position+Vector3.up*1.2f,null,false);oculto=false;n=0;while(Um<GameManager>().State==GameState.Fighting&&n++<90)Quadro(bb.transform.position+Vector3.up*1.2f,null,true);
+   if(Um<GameManager>().State!=GameState.Won||!ca.IsComplete)throw new Exception("filme: nao acabou");for(int i=0;i<330;i++)Quadro(bb.transform.position+Vector3.up*.6f,null,false);
+  }else if(raiva){var bb=Um<BossBrain>();var bh=Um<BossHealth>();var rv=Raiva();int n;
    void Corre(Vector3 olhar,int antes,int depois,Func<Vector3> depoisOlha=null,Vector3? durante=null){for(int i=0;i<antes;i++)Quadro(olhar,null,false);if(!rv.Ready)throw new Exception("filme: raiva em "+rv.Level);InputAction.novos.Add("Investida");n=0;do Quadro(durante is Vector3 du&&pc.transform.position.z>-5.2f?du:olhar,null,false);while(rv.Charging&&n++<100);for(int i=0;i<depois;i++)Quadro(depoisOlha==null?null:depoisOlha(),null,false);}
    // 1. falta um objeto: quebra, enche, e atravessa a porta do administrativo e as mesas
    oculto=true;for(int i=0;i<430;i++)Quadro(new Vector3(0,1.5f,-7.6f),null,false);foreach(var x in Todos<Breakable>().Where(x=>x.transform.position.z<-8&&x.IsLight).Take(12).ToList())if(!x.IsBroken&&rv.Level<.9f){Quebra(x);Quadro(new Vector3(0,1.5f,-7.6f),null,false);}Poe(rv,"amount",93f);
@@ -381,7 +392,7 @@ static partial class Teste{
   Console.WriteLine($"  prefabs {Conta("Prefabs")}, materiais {Conta("Materiais")}; build: {string.Join(", ",EditorBuildSettings.scenes.Select(s=>s.path))}; luzes {Todos<Light>().Count}; objetos {Mundo.raizes.Sum(r=>r.GetComponentsInChildren<Transform>(true).Length)}");
   var ur=(UnityEngine.Rendering.Universal.UniversalRendererData)((UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline).rendererDataList[0];Ok(ur.renderingMode==UnityEngine.Rendering.Universal.RenderingMode.ForwardPlus,"muitas luzes ligadas");
   Ok(Debug.erros==0,"nenhum campo faltando no montador");foreach(var p in Harness.problemas.Distinct().Where(p=>!p.EndsWith("[vazio]")).Take(12))Console.WriteLine("  ref "+p);var ng=Harness.problemas.Count(p=>p.StartsWith("NAO GRAVADO"));Ok(ng==0,$"mudancas que o Unity descartaria ao salvar: {ng}");Ok(!Harness.problemas.Any(p=>p.StartsWith("PERDE")),"nenhuma referencia se perde");
-  if(!(a.Length>1&&(a[0]=="chefe"||a[0] is "chegada" or "luta" or "arremesso" or "revolver" or "raiva"||a[0].StartsWith("defesa"))))Exporta(Aqui+"cena.json");if(a.Length>0&&a[0]=="cena")return falhas;
+  if(!(a.Length>1&&(a[0]=="chefe"||a[0] is "chegada" or "luta" or "arremesso" or "revolver" or "raiva" or "provas"||a[0].StartsWith("defesa"))))Exporta(Aqui+"cena.json");if(a.Length>0&&a[0]=="cena")return falhas;
   // foto arquivo x z yaw pitch [quebrar,nomes] [opcoes do mapa: gira centro zoom]
   if(a.Length>0&&a[0]=="foto"){var I=CultureInfo.InvariantCulture;Harness.Abre(3);Harness.Quadro();var pj=Um<PlayerController>();if(a.Length>6&&a[6]!="-")foreach(var nome in a[6].Split(','))foreach(var b in Todos<Breakable>().Where(b=>b.name==nome))if(!b.IsBroken)Quebra(b);if(a.Length>7){var mm=Um<Minimap>();Poe(mm,"rotate",a[7]=="1");Poe(mm,"keepPlayerCentered",a[8]=="1");Poe(mm,"zoom",float.Parse(a[9],I));}
    pj.transform.position=new Vector3(float.Parse(a[2],I),0,float.Parse(a[3],I));pj.transform.rotation=Quaternion.Euler(0,float.Parse(a[4],I),0);Poe(pj,"pitch",float.Parse(a[5],I));for(int i=0;i<20;i++)Harness.Quadro();Exporta(Aqui+""+a[1]);return falhas;}
@@ -390,6 +401,8 @@ static partial class Teste{
   if(a.Length>0&&a[0]=="defesa"){foreach(var p in a.Length>1?new[]{a[1]}:new[]{"0","1","2","regras","fim"})Defesa(p);Console.WriteLine(falhas==0?"DEFESA CERTA":"FALHAS: "+falhas);return falhas;}
   if(a.Length>0&&a[0]=="arremesso"){foreach(var p in a.Length>1?new[]{a[1]}:new[]{"pega","alvos","chefe","0","1"})Arremesso(p);Console.WriteLine(falhas==0?"ARREMESSO CERTO":"FALHAS: "+falhas);return falhas;}
   if(a.Length>0&&a[0]=="raiva"){CharacterController.corpo=true;foreach(var p in a.Length>1?new[]{a[1]}:new[]{"encher","portas","sorteio","chefe","luta"})Raivas(p);Console.WriteLine(falhas==0?"RAIVA CERTA":"FALHAS: "+falhas);return falhas;}
+  if(a.Length>0&&a[0]=="provas"){foreach(var p in a.Length>1?new[]{a[1]}:new[]{"pasta","finais","sorteio0","sorteio1","partida"})ProvasT(p);Console.WriteLine(falhas==0?"PROVAS CERTAS":"FALHAS: "+falhas);return falhas;}
+  if(a.Length>0&&a[0]=="provas-foto"){FotosProvas();return falhas;}
   if(a.Length>0&&a[0]=="raiva-foto"){CharacterController.corpo=true;FotosRaiva();return falhas;}
   if(a.Length>0&&a[0]=="revolver"){foreach(var p in a.Length>1?new[]{a[1]}:new[]{"pega","tiro","chefe"})Revolver(p);Console.WriteLine(falhas==0?"REVOLVER CERTO":"FALHAS: "+falhas);return falhas;}
   if(a.Length>0&&a[0]=="revolver-foto"){FotosRevolver();return falhas;}
@@ -399,7 +412,7 @@ static partial class Teste{
   if(a.Length>0&&a[0]=="chefe-foto"){FotosChefe();return falhas;}
   if(a.Length>0&&a[0]=="defesa-foto"){FotosDefesa();return falhas;}
 
-  if(a.Length>0&&a[0]=="filme"){Filme(Aqui+"filme.json",a.Length>1&&a[1]=="mapa",a.Length>1&&a[1]=="chefe",a.Length>1&&a[1]=="chegada",a.Length>1&&a[1]=="defesa",a.Length>1&&a[1]=="luta",a.Length>1&&a[1]=="armas",a.Length>1&&a[1]=="raiva");return falhas;}
+  if(a.Length>0&&a[0]=="filme"){Filme(Aqui+"filme.json",a.Length>1&&a[1]=="mapa",a.Length>1&&a[1]=="chefe",a.Length>1&&a[1]=="chegada",a.Length>1&&a[1]=="defesa",a.Length>1&&a[1]=="luta",a.Length>1&&a[1]=="armas",a.Length>1&&a[1]=="raiva",a.Length>1&&a[1]=="provas");return falhas;}
   Console.WriteLine("== montar de novo");EditorUtility.dialogos.Clear();int pf=Conta("Prefabs"),mt=Conta("Materiais");Monta();Ok(EditorUtility.dialogos[0].StartsWith("Montar de novo?")&&Conta("Prefabs")==pf&&Conta("Materiais")==mt&&EditorBuildSettings.scenes.Length==2,"pergunta antes e nada duplica");
   Console.WriteLine("== fisica");Fisicas();if(a.Length>0&&a[0]=="fisica")return falhas;
   if(a.Length>0&&a[0]=="mapa"){Mapa();return falhas;}Console.WriteLine("== historia");Historia();Console.WriteLine("== partida completa");Partida(1,true);Partida(2,false);

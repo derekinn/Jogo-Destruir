@@ -10,4 +10,9 @@ for a in sorted(glob.glob(A+'Scripts/*.cs')):
             w=f.getlength(s+(' Pagava seu aumento por 166 anos' if s.endswith('em pé. ') else ''))
             if w>1100: ruim+=1
             print('%5.0f %s %s'%(w,'LARGO' if w>1100 else 'ok   ',s))
+# papeis das provas: titulo 36, texto 27, em 520 de largura e ate cinco linhas; dica 34
+m=open(A+'Editor/GameAssembler.cs').read(); T=lambda n:ImageFont.truetype(A+'Fontes/Baloo2_700Bold.ttf',n)
+for ti,va,di,tx in re.findall(r'AddEvidence\(all, "(.*?)", "(.*?)", "(.*?)",\s*"(.*?)",',m,re.S):
+    L=[(T(36),ti),(T(46),va)]+[(T(34),x) for x in di.split('\\n')]+[(T(27),x) for x in tx.split('\\n')]
+    w=max(g.getlength(x) for g,x in L); mal=w>520 or tx.count('\\n')>4; ruim+=mal; print('%5.0f %s prova %s'%(w,'LARGO' if mal else 'ok   ',ti))
 sys.exit(ruim>0)

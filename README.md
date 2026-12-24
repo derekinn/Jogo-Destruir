@@ -36,6 +36,7 @@ Se o menu **Jogo** não aparecer, abra **Window > General > Console** e veja a p
 | Botão esquerdo | Bate; pode segurar |
 | Botão direito | Pega o objeto leve que está na mira; depois, qualquer botão arremessa |
 | Espaço | Com a raiva cheia, dá uma investida |
+| Tab | Enquanto está apertado, abre a pasta de provas |
 | Q | Puxa e guarda o revólver, depois que você acha |
 | R | Recarrega o revólver. Segurar por um segundo e meio recomeça a partida |
 | Esc | Solta o mouse; clique no jogo para prender de novo |
@@ -69,7 +70,17 @@ Para mudar, selecione **Tela > Mapa** na cena e, no componente **Minimap**:
 6. Quando cai o segundo, a luz falha de novo. O chefe sai do elevador pedindo calma, vai até a sala do último, arromba a porta se ela ainda estiver inteira e fica de guarda. A ordem não importa: ele vai sempre para o que sobrou.
 7. O último ponto vital fica dentro de uma blindagem de vidro. Bater nela não adianta: ela só abre enquanto o chefe está caído.
 8. Quando o último cai, quase toda a luz apaga e a luta final começa. O chefe levanta, a barra de vida dele aparece e ele persegue você pela empresa.
-9. Quando a vida dele acaba, você vence: o seu pedido de aumento aparece com o carimbo "AUMENTO APROVADO" e o prejuízo total. Aperte R para jogar de novo ou continue quebrando.
+9. Quando a vida dele acaba, você vence: o seu pedido de aumento aparece com o carimbo "AUMENTO APROVADO" e o prejuízo total. Com as seis provas na pasta, o final é outro. Aperte R para jogar de novo ou continue quebrando.
+
+## Provas
+
+O reajuste da equipe foi aprovado e sumiu. Seis papéis contam para onde foram os R$ 120.000, um em cada lugar: administrativo, recepção, copa, corredor, almoxarifado e cofre. O móvel que esconde cada um é sorteado a cada partida, menos o cofre.
+
+- **Achar:** quebre o móvel e o envelope cai. Ele fica girando e aparece no mapa até você encostar. Não importa quem quebrou: se o chefe arremessar o quadro certo, a prova cai do mesmo jeito.
+- **Ler:** o papel aparece na tela por 9 segundos, sem parar o jogo. Segurando **Tab**, a pasta mostra os que você já tem e uma dica de onde estão os outros.
+- **O outro final:** com as seis na pasta, a história sai no jornal e o chefe leva justa causa. A última prova também vale depois da vitória.
+
+Para mudar um texto ou os esconderijos, abra **Provas** na cena e veja o componente **Evidence** de cada uma. O texto não quebra a linha sozinho: use Enter e, no máximo, cinco linhas.
 
 ## Arremesso
 
@@ -139,6 +150,7 @@ A voz dele ainda é provisória: um resmungo feito no computador, com a fala esc
 | `chefe_bronca.wav` | "Isso vai sair do seu salário!" |
 | `chefe_pedido.wav` | "Tá bom, a gente conversa sobre o aumento! Só não encosta no último!" |
 | `chefe_custo.wav` | "Você sabe quanto isso custa?", no primeiro tombo |
+| `chefe_papeis.wav` | "Quem está mexendo nos meus papéis?", na terceira prova |
 | `chefe_demitido.wav` | "Agora é pessoal. Está demitido!", no começo da luta |
 
 ## Pastas de `Assets/Jogo`
@@ -150,7 +162,7 @@ A voz dele ainda é provisória: um resmungo feito no computador, com a fala esc
 | `Modelos` | Objetos, portas e salas em FBX, inteiros e quebrados |
 | `Sons` | Sons provisórios |
 | `Fontes` | Baloo 2, com a licença OFL |
-| `Imagens` | Desenhos do mapa, o rosto do chefe, as bordas vermelhas da pancada e o carimbo da vitória |
+| `Imagens` | Desenhos do mapa, o rosto do chefe, as bordas vermelhas da pancada, os carimbos e a foto do jornal |
 | `Ajustes` | Criada pelo montador: visual da câmera, animações do chefe e o chão por onde ele anda |
 
 "Montar empresa" pode rodar de novo, mas refaz os prefabs e a cena: o que você mudou neles se perde. Só os materiais ficam. Faça um commit antes.
