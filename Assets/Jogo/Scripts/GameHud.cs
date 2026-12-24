@@ -34,6 +34,8 @@ public class GameHud : MonoBehaviour
     string words;        // fala inteira; na tela, as letras vão aparecendo
     float speechStarts, speechEnds, lettersPerSecond;
 
+    public bool BossIsSpeaking => speech.activeSelf;
+
     void Awake() => restart = new InputAction("Recomeçar", InputActionType.Button, "<Keyboard>/r");
 
     void OnEnable()

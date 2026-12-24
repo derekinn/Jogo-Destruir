@@ -6,7 +6,7 @@ Tudo o que está em `Assets/Jogo` foi feito com estes programas: modelos, sons, 
 | --- | --- |
 | `vitais` | Cria os modelos 3D em Python, com o Blender: móveis, salas, mãos e o chefe |
 | `sons` | Cria os sons |
-| `mapa` | Desenha as imagens do mapa e confere se batem com as paredes |
+| `mapa` | Desenha as imagens do mapa e da pancada, e confere se o mapa bate com as paredes |
 | `fake` | Um Unity de mentira, só com o que o jogo usa. Monta a empresa e joga partidas inteiras sem abrir o Unity |
 | `tc` | Confere os scripts contra as classes de verdade do Unity 6.7 |
 | `sim` | Desenha as cenas do teste no navegador, em foto ou vídeo |
@@ -25,9 +25,11 @@ cd sim && npm install && npm install --no-save playwright && npx playwright inst
 
 ```
 fake/compila.sh        # compila o jogo e os testes
-fake/roda.sh           # roda tudo, uns 20 segundos
+fake/roda.sh           # roda tudo, uns 40 segundos
 fake/roda.sh chefe     # só o chefe
 fake/roda.sh chegada   # só a chegada dele: luz, sirene, falas e elevador, nas seis ordens
+fake/roda.sh defesa    # só a defesa: blindagem, tombos, socos, arremessos, desmaio e o fim
+python3 fake/avisos.py # mede se os avisos cabem na caixa da tela
 tc/confere.sh          # confere os tipos; na primeira vez baixa o código de referência do Unity
 ```
 
@@ -41,7 +43,13 @@ cd fake && dotnet bin/teste.dll foto q.json 2.5 -6.3 0 -2     # arquivo, x, z, g
 cd ../sim && ./tira.sh q.json saida.png "&som=10"
 ```
 
-Para vídeo, `dotnet bin/teste.dll filme chefe` (ou `filme chegada`) grava a partida, `node filme.js 0 200 quadros` desenha os quadros e `python3 som.py som.wav` mistura o som.
+`dotnet bin/teste.dll defesa-foto` grava as cenas da defesa: cada blindagem, cada objeto na mão do chefe, o tombo e o desmaio.
+
+Para vídeo, `dotnet bin/teste.dll filme chefe` (ou `filme chegada`, `filme defesa`) grava a partida, `node filme.js 0 200 quadros` desenha os quadros e `python3 som.py som.wav` mistura o som.
+
+## Mudar um som ou uma imagem
+
+Cada programa de `sons` grava na pasta em que é chamado; os da defesa estão no `sons4.py`. `python3 mapa/dano.py Dano.png` refaz as bordas vermelhas.
 
 ## Mudar um modelo
 

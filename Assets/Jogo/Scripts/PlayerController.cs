@@ -9,6 +9,8 @@ public class PlayerController : MonoBehaviour
     [SerializeField] float sensitivity = 0.1f;   // graus por pixel do mouse
     [SerializeField] float gravity = -15f;
 
+    public bool Frozen { get; set; }   // desmaiado: não anda nem olha
+
     CharacterController body;
     InputAction move, look;
     float pitch, fallSpeed;
@@ -50,6 +52,8 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
+        if (Frozen) return;
+
         // O mouse já entrega o quanto andou neste quadro: não multiplique por deltaTime
         if (Cursor.lockState == CursorLockMode.Locked)
         {
@@ -66,5 +70,15 @@ public class PlayerController : MonoBehaviour
         Vector2 input = move.ReadValue<Vector2>();
         Vector3 walk = (transform.right * input.x + transform.forward * input.y) * speed;
         body.Move((walk + Vector3.up * fallSpeed) * Time.deltaTime);
+    }
+
+    // Leva o jogador para outro lugar, olhando para a frente
+    public void PlaceAt(Vector3 place, Quaternion turn)
+    {
+        body.enabled = false;   // ligado, o CharacterController desfaz a mudança
+        transform.SetPositionAndRotation(place, turn);
+        body.enabled = true;
+        fallSpeed = pitch = 0f;
+        cam.localRotation = Quaternion.identity;
     }
 }

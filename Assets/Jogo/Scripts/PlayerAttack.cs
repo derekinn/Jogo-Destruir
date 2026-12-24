@@ -21,6 +21,8 @@ public class PlayerAttack : MonoBehaviour
     public event Action<Tool> Swung;
     public event Action<Tool> ToolChanged;
     public event Action<Tool> Blocked;   // bateu em algo que pede uma ferramenta melhor
+    public event Action HitShield;       // bateu no ponto vital com a blindagem fechada
+    public bool Frozen { get; set; }     // desmaiado: não bate
 
     InputAction attack;
     float nextHit;
@@ -40,6 +42,8 @@ public class PlayerAttack : MonoBehaviour
 
     void Update()
     {
+        if (Frozen) return;
+
         // Depois do Esc, o primeiro clique só prende o mouse de novo
         if (Cursor.lockState != CursorLockMode.Locked)
         {
@@ -69,15 +73,12 @@ public class PlayerAttack : MonoBehaviour
         if (target != null)
         {
             worked = target.TakeHit(Current, damage, hit.point, cam.forward);
-            if (!worked && target.MinTool > Current) Blocked?.Invoke(target.MinTool);
+            if (target.Locked) HitShield?.Invoke();
+            else if (!worked && target.MinTool > Current) Blocked?.Invoke(target.MinTool);
         }
 
         BossHealth boss = hit.collider.GetComponentInParent<BossHealth>();
-        if (boss != null)
-        {
-            boss.TakeHit(damage);
-            worked = true;
-        }
+        if (boss != null) worked = boss.TakeHit(damage);
 
         if (shake != null) shake.Shake(worked ? 0.035f : 0.015f);
         if (!worked && noEffectSound != null) AudioSource.PlayClipAtPoint(noEffectSound, hit.point, 0.6f);

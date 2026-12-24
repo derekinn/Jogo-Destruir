@@ -64,18 +64,29 @@ Para mudar, selecione **Tela > Mapa** na cena e, no componente **Minimap**:
 4. No almoxarifado está a marreta, que quebra a grade do gerador e a porta de aço do cofre.
 5. Quando cai o primeiro ponto vital, a luz falha e volta mais fraca, a sirene toca e o chefe ameaça pelo alto-falante.
 6. Quando cai o segundo, a luz falha de novo. O chefe sai do elevador pedindo calma, vai até a sala do último, arromba a porta se ela ainda estiver inteira e fica de guarda. A ordem não importa: ele vai sempre para o que sobrou.
-7. Por enquanto ele não ataca nem apanha: o jogo termina quando cai o terceiro ponto vital, e ele cai junto.
+7. O último ponto vital fica dentro de uma blindagem de vidro. Bater nela não adianta: ela só abre enquanto o chefe está caído.
+8. Por enquanto o jogo termina quando cai o terceiro ponto vital, e o chefe cai junto.
+
+## A defesa
+
+- **Derrubar o chefe:** três golpes, com qualquer ferramenta. Ele fica 4 segundos no chão, com a blindagem aberta, e depois levanta. São uns três tombos até o último ponto cair.
+- **Soco:** tira 25 de vida. Dá para escapar recuando quando ele arma o braço.
+- **Arremesso:** tira 15. Ele pega cadeiras, computadores, plantas e outras coisas que você deixou inteiras. Saia da frente ou fique atrás de uma parede.
+- **Quanto mais você quebrou antes, menos ele arremessa:** com mais de 60% da empresa inteira, um arremesso a cada 2 segundos; entre 30% e 60%, a cada 3; abaixo disso, a cada 5. O que ele arremessa também conta no prejuízo.
+- **Sua vida:** 100 pontos, que aparecem quando ele chega. Se acabar, você desmaia e acorda na recepção com a vida cheia. O que quebrou continua quebrado.
 
 ## O chefe
 
 O modelo, com esqueleto e seis animações (parado, andar, socar, arremessar, cair e levantar), está em `Modelos/Chefe.fbx`. Na cena:
 
-- **Chefe:** o componente **Boss Brain** decide o que ele faz, e o **Nav Mesh Agent** tem a velocidade.
+- **Chefe:** o componente **Boss Brain** decide o que ele faz e tem a força do soco e do arremesso. **Boss Health** tem os golpes para derrubar e o tempo no chão. O **Nav Mesh Agent** tem a velocidade.
+- **Jogador:** o componente **Player Health** tem a sua vida.
+- **Blindagens:** as três caixas de vidro. Só a do último ponto vital sobe.
 - **Guarda do chefe:** os lugares onde ele fica. Dá para arrastar.
 - **Salas > Elevador:** as duas portas e o tempo que levam para abrir.
 - **Alarme:** o componente **Office Alarm** tem quanto sobra de luz depois de cada ponto (**Power Left**), o tempo da sirene e a força das luzes vermelhas. As sirenes podem ser arrastadas.
 
-Ele desvia do que está no chão. Quando um móvel ou uma porta quebra, o caminho por ali abre. Se você ficar na frente dele, ele para e espera.
+Ele desvia do que está no chão. Quando um móvel ou uma porta quebra, o caminho por ali abre. Se você chegar perto, ele vai para cima.
 
 A voz dele ainda é provisória: um resmungo feito no computador, com a fala escrita na tela. Para usar uma gravação sua, troque os arquivos em `Sons`, com o mesmo nome. As letras acompanham a duração do som.
 
@@ -83,6 +94,7 @@ A voz dele ainda é provisória: um resmungo feito no computador, com a fala esc
 | --- | --- |
 | `chefe_bronca.wav` | "Isso vai sair do seu salário!" |
 | `chefe_pedido.wav` | "Tá bom, a gente conversa sobre o aumento! Só não encosta no último!" |
+| `chefe_custo.wav` | "Você sabe quanto isso custa?", no primeiro tombo |
 
 ## Pastas de `Assets/Jogo`
 
@@ -93,7 +105,7 @@ A voz dele ainda é provisória: um resmungo feito no computador, com a fala esc
 | `Modelos` | Objetos, portas e salas em FBX, inteiros e quebrados |
 | `Sons` | Sons provisórios |
 | `Fontes` | Baloo 2, com a licença OFL |
-| `Imagens` | Desenhos do mapa e o rosto do chefe |
+| `Imagens` | Desenhos do mapa, o rosto do chefe e as bordas vermelhas da pancada |
 | `Ajustes` | Criada pelo montador: visual da câmera, animações do chefe e o chão por onde ele anda |
 
 "Montar empresa" pode rodar de novo, mas refaz os prefabs e a cena: o que você mudou neles se perde. Só os materiais ficam. Faça um commit antes.

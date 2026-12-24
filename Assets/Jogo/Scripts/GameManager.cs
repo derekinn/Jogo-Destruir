@@ -8,7 +8,8 @@ public class GameManager : MonoBehaviour
 {
     [SerializeField] Transform breakablesRoot;                    // pai de tudo que quebra
     [SerializeField] Breakable[] vitalPoints = new Breakable[0];  // servidor, gerador e cofre
-    [SerializeField] BossHealth boss;                             // enquanto estiver vazio, o jogo termina no último ponto vital
+    [SerializeField] BossHealth boss;                             // vazio: sem blindagem e sem luta
+    [SerializeField] bool finalFight;                             // desligado: o jogo termina no último ponto vital
 
     public GameState State { get; private set; } = GameState.Exploring;
     public int Damage { get; private set; }      // prejuízo em R$
@@ -54,7 +55,7 @@ public class GameManager : MonoBehaviour
         }
         else if (VitalsDown == vitalPoints.Length)
         {
-            SetState(boss != null ? GameState.Fighting : GameState.Won);   // acabou a defesa, começa a luta
+            SetState(boss != null && finalFight ? GameState.Fighting : GameState.Won);   // acabou a defesa
         }
     }
 

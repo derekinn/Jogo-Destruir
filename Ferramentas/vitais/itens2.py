@@ -269,3 +269,30 @@ def alarme():   # na parede, origem no centro da placa: luz vermelha em cima, co
         cyl(.072,.07,(0,-.12,.13),L('FF3B28',4),n=28,bev=0); bola(.072,(0,-.12,.165),L('FF3B28',4),(1,1,.85),28,14)
         cyl(.055,.13,(0,-.09,-.11),M('claro'),rot=(rx,0,0),r2=.125,n=32,bev=0); tor(.125,.012,(0,-.156,-.11),M('claro'),rot=(rx,0,0),n=32)
         cyl(.113,.006,(0,-.156,-.11),M('escuro'),rot=(rx,0,0),n=32,bev=0); bola(.045,(0,-.155,-.11),M('medio'),(1,.7,1),18,10)
+
+# ------------------------------------------------------------ blindagem: caixa de vidro com moldura de aço que sobe do chão
+def _blindagem(hx,y0,y1,h):   # origem no chão, no mesmo lugar do ponto vital; y0 é a frente
+    e=.055; cy=(y0+y1)/2; ly=y1-y0; A,E=M('medio'),M('escuro')
+    with Peca('blindagem'):
+        for x in(-hx,hx):
+            for y in(y0,y1): box((e,e,h),(x,y,h/2),A,bev=.01)
+        for z in(h-e/2,h*.52):
+            for y in(y0,y1): box((2*hx-e,e*.8,e if z>h*.6 else e*.6),(0,y,z),A,bev=.008)
+            for x in(-hx,hx): box((e*.8,ly-e,e if z>h*.6 else e*.6),(x,cy,z),A,bev=.008)
+        # base com listras de perigo
+        for y,s in((y0,-1),(y1,1)):
+            box((2*hx+.03,.07,.15),(0,y,.075),E,bev=.01); k=round(2*hx/.2); p=2*hx/k
+            for i in range(k): box((p*.5,.006,.15*1.02),(-hx+p*(i+.5),y+s*.036,.075),M('amarelo'),rot=(0,.42,0),bev=0)
+        for x,s in((-hx,-1),(hx,1)):
+            box((.07,ly-.03,.15),(x,cy,.075),E,bev=.01); k=round(ly/.2); p=ly/k
+            for i in range(k): box((.006,p*.5,.15*1.02),(x+s*.036,y0+p*(i+.5),.075),M('amarelo'),rot=(.42,0,0),bev=0)
+        for y in(y0,y1): box((2*hx-e,.012,h-e-.14),(0,y,.14+(h-e-.14)/2),M('vidro'),bev=0)
+        for x in(-hx,hx): box((.012,ly-e,h-e-.14),(x,cy,.14+(h-e-.14)/2),M('vidro'),bev=0)
+        box((2*hx-e,ly-e,.012),(0,cy,h-e*.6),M('vidro'),bev=0)
+        # cadeado na frente
+        z=h*.52; cyl(.15,.03,(0,y0-.03,z),M('vermelho'),rot=(rx,0,0),n=36,bev=.006); cyl(.128,.008,(0,y0-.047,z),M('claro'),rot=(rx,0,0),n=36,bev=0)
+        box((.125,.02,.095),(0,y0-.058,z-.03),M('vermelho'),bev=.008); tubo([(-.038,y0-.058,z+.015),(-.038,y0-.058,z+.06),(-.03,y0-.058,z+.085),(0,y0-.058,z+.095),(.03,y0-.058,z+.085),(.038,y0-.058,z+.06),(.038,y0-.058,z+.015)],.011,M('vermelho'))
+        cyl(.014,.004,(0,y0-.07,z-.022),M('claro'),rot=(rx,0,0),n=14,bev=0); box((.01,.004,.032),(0,y0-.07,z-.045),M('claro'),bev=0)
+def blindagem_servidor(): _blindagem(.62,-.74,.62,2.17)
+def blindagem_gerador(): _blindagem(1.2,-.78,.56,1.72)
+def blindagem_cofre(): _blindagem(.75,-.88,.62,1.86)

@@ -26,6 +26,7 @@ public static class GameAssembler
         public readonly Tool MinTool;
         public Bounds[] Boxes;         // caixas de colisão, só quando a caixa do modelo inteiro não serve
         public bool OnFloor = true;    // o que está no chão, o chefe contorna
+        public bool Throwable;         // cabe na mão do chefe
 
         public Item(string name, int toughness, int price, string sound, Tool minTool = Tool.Hands)
         {
@@ -43,10 +44,10 @@ public static class GameAssembler
     static readonly Item[] Items =
     {
         //        nome           resistência  preço   som ao quebrar     ferramenta mínima
-        new Item("Telefone",          1,        300, "quebra_plastico") { OnFloor = false },
-        new Item("Planta",            1,        200, "quebra_vaso") { Boxes = new[] { Box(0f, 0.375f, 0f, 0.42f, 0.75f, 0.42f) } },
-        new Item("Computador",        2,       4000, "quebra_tela") { OnFloor = false },
-        new Item("Cadeira",           2,        600, "quebra_plastico"),
+        new Item("Telefone",          1,        300, "quebra_plastico") { Throwable = true, OnFloor = false },
+        new Item("Planta",            1,        200, "quebra_vaso") { Throwable = true, Boxes = new[] { Box(0f, 0.375f, 0f, 0.42f, 0.75f, 0.42f) } },
+        new Item("Computador",        2,       4000, "quebra_tela") { Throwable = true, OnFloor = false },
+        new Item("Cadeira",           2,        600, "quebra_plastico") { Throwable = true },
         new Item("Tv",                3,       3000, "quebra_tela") { OnFloor = false },
         new Item("Mesa",              5,        900, "quebra_madeira"),
         new Item("Escrivaninha",      6,       1200, "quebra_madeira"),
@@ -59,19 +60,19 @@ public static class GameAssembler
         new Item("Sofa",              4,       2000, "quebra_madeira"),
         new Item("Mesa_centro",       1,        350, "quebra_vidro"),
         new Item("Bebedouro",         2,        700, "quebra_plastico"),
-        new Item("Quadro",            1,        220, "quebra_vidro") { OnFloor = false },
-        new Item("Lixeira",           1,         60, "quebra_plastico"),
+        new Item("Quadro",            1,        220, "quebra_vidro") { Throwable = true, OnFloor = false },
+        new Item("Lixeira",           1,         60, "quebra_plastico") { Throwable = true },
 
         new Item("Geladeira",         5,       4000, "quebra_metal"),
-        new Item("Microondas",        2,        700, "quebra_tela") { OnFloor = false },
-        new Item("Cafeteira",         2,       2800, "quebra_vidro") { OnFloor = false },
+        new Item("Microondas",        2,        700, "quebra_tela") { Throwable = true, OnFloor = false },
+        new Item("Cafeteira",         2,       2800, "quebra_vidro") { Throwable = true, OnFloor = false },
         new Item("Bancada",           8,       1800, "quebra_madeira") { Boxes = new[] { Box(0f, 0.455f, 0f, 2.44f, 0.91f, 0.64f) } },
         new Item("Prateleira",        1,        180, "quebra_vidro") { OnFloor = false },
         new Item("Mesa_copa",         3,        600, "quebra_madeira"),
-        new Item("Cadeira_copa",      1,        150, "quebra_madeira"),
+        new Item("Cadeira_copa",      1,        150, "quebra_madeira") { Throwable = true },
 
         new Item("Estante",           4,        900, "quebra_metal"),
-        new Item("Caixa_papelao",     1,         40, "quebra_plastico"),
+        new Item("Caixa_papelao",     1,         40, "quebra_plastico") { Throwable = true },
         new Item("Rack",              6,       8000, "quebra_tela"),
         new Item("Tambor",            3,        250, "quebra_metal"),
 
@@ -159,8 +160,11 @@ public static class GameAssembler
             BuildAlarm(game, rooms, lamps);
 
             Progress("Criando o chefe", 0.95f);
-            BossBrain boss = BuildBoss(game, hud, player, elevator, floor, BuildGuardPosts(furniture, vitals));
+            PlayerHealth health = BuildPlayerHealth(player, game);
+            BossBrain boss = BuildBoss(game, hud, health, elevator, floor, BuildGuardPosts(furniture, vitals), furniture);
+            BuildShields(vitals);
             BuildMap(hud.transform, player, furniture, vitals, boss);
+            BuildDefenseHud(hud, game, player, health, boss);
 
             EditorSceneManager.SaveScene(scene, scenePath);
             AddToBuild(scenePath);
@@ -190,6 +194,7 @@ public static class GameAssembler
             "Punho_direito", "Punho_esquerdo", "Extintor_na_mao", "Marreta_na_mao", "Chefe", "Alarme",
         };
         needed.AddRange(Rooms.Select(room => "Sala_" + room));
+        needed.AddRange(ShieldModels);
         foreach (Item item in Items)
         {
             needed.Add(item.Name);
@@ -197,8 +202,8 @@ public static class GameAssembler
         }
 
         List<string> missing = needed.Where(name => LoadModel(name) == null).Select(name => "Modelos/" + name).ToList();
-        missing.AddRange(MapPictures.Append("Chefe_rosto").Where(name => LoadPicture(name) == null).Select(name => "Imagens/" + name));
-        missing.AddRange(ArrivalSounds.Where(name => Sound(name) == null).Select(name => "Sons/" + name));
+        missing.AddRange(MapPictures.Append("Chefe_rosto").Append("Dano").Where(name => LoadPicture(name) == null).Select(name => "Imagens/" + name));
+        missing.AddRange(ArrivalSounds.Concat(DefenseSounds).Where(name => Sound(name) == null).Select(name => "Sons/" + name));
         return missing.Count == 0 ||
                Refuse("Faltam arquivos na pasta " + root + ":\n" + string.Join(", ", missing) +
                       "\n\nBaixe a pasta Jogo inteira de novo e tente outra vez.");
@@ -1002,6 +1007,19 @@ public static class GameAssembler
         return attack;
     }
 
+    static PlayerHealth BuildPlayerHealth(PlayerAttack player, GameManager game)
+    {
+        PlayerHealth health = player.gameObject.AddComponent<PlayerHealth>();
+        Set(health, "game", game);
+        Set(health, "controller", player.GetComponent<PlayerController>());
+        Set(health, "attack", player);
+        Set(health, "body", player.GetComponent<CharacterController>());
+        Set(health, "view", player.GetComponentInChildren<CameraShake>());
+        Set(health, "hurtSounds", Sounds("jogador_apanha"));
+        Set(health, "fallSound", Sound("jogador_cai"));
+        return health;
+    }
+
     static Transform Hand(string model, Transform parent, Vector3 position, Vector3 angles)
     {
         GameObject hand = SpawnModel(model);
@@ -1040,7 +1058,35 @@ public static class GameAssembler
         return posts;
     }
 
-    static BossBrain BuildBoss(GameManager game, GameHud hud, PlayerAttack player, Elevator elevator, NavMeshData floor, GuardPost[] posts)
+    static readonly string[] DefenseSounds =
+    {
+        "blindagem_fecha", "blindagem_abre", "chefe_apanha_1", "chefe_apanha_2", "chefe_apanha_3", "chefe_cai", "chefe_custo",
+        "arremesso", "jogador_apanha_1", "jogador_apanha_2", "jogador_cai",
+    };
+
+    // Uma caixa de vidro para cada ponto vital, na mesma ordem deles. Só a do último sobe.
+    static readonly string[] ShieldModels = { "Blindagem_servidor", "Blindagem_gerador", "Blindagem_cofre" };
+
+    static void BuildShields(Breakable[] vitals)
+    {
+        Transform parent = new GameObject("Blindagens").transform;
+        for (int i = 0; i < vitals.Length; i++)
+        {
+            Transform vital = vitals[i].transform;
+            Transform place = Station(parent, ShieldModels[i], vital.position, vital.eulerAngles.y);
+            GameObject cage = SpawnModel(ShieldModels[i], place, Vector3.zero, 0f);
+            VitalShield shield = place.gameObject.AddComponent<VitalShield>();
+            Set(shield, "vital", vitals[i]);
+            Set(shield, "cage", cage.transform);
+            Set(shield, "height", LocalBounds(cage).max.y);
+            Set(shield, "closeSound", Sound("blindagem_fecha"));
+            Set(shield, "openSound", Sound("blindagem_abre"));
+            cage.SetActive(false);
+        }
+    }
+
+    static BossBrain BuildBoss(GameManager game, GameHud hud, PlayerHealth player, Elevator elevator, NavMeshData floor,
+                               GuardPost[] posts, Transform furniture)
     {
         GameObject boss = new GameObject("Chefe");
         boss.transform.position = new Vector3(15.15f, 0f, -6.1f);        // dentro do elevador
@@ -1078,19 +1124,39 @@ public static class GameAssembler
         Set(voice, "mouth", Speaker(boss.transform, "Voz", null, 0.9f, false));
         Set(voice, "threat", Sound("chefe_bronca"));
         Set(voice, "plea", Sound("chefe_pedido"));
+        Set(voice, "complaint", Sound("chefe_custo"));
+        Set(voice, "hurtSounds", Sounds("chefe_apanha"));
+        Set(voice, "fallSound", Sound("chefe_cai"));
+
+        BossHealth health = boss.AddComponent<BossHealth>();
+        Set(health, "game", game);
+        Set(game, "boss", health);
+        Set(voice, "health", health);
+
+        // O que ele pode pegar para arremessar
+        HashSet<string> light = new HashSet<string>(Items.Where(item => item.Throwable).Select(item => item.Name));
+        Breakable[] throwables = furniture.GetComponentsInChildren<Breakable>().Where(item => light.Contains(item.name)).ToArray();
 
         BossBrain brain = boss.AddComponent<BossBrain>();
         Set(brain, "voice", voice);
         Set(brain, "game", game);
         Set(brain, "elevator", elevator);
-        Set(brain, "player", player.transform);
+        Set(brain, "health", health);
+        Set(brain, "player", player);
         Set(brain, "posts", posts);
         Set(brain, "animator", animator);
         Set(brain, "body", body);
+        Set(brain, "leftHand", Bone(model, "Mao_E"));
+        Set(brain, "rightHand", Bone(model, "Mao_D"));
+        Set(brain, "throwables", throwables);
+        Set(brain, "throwSound", Sound("arremesso"));
         Set(brain, "agent", agent);
         Set(brain, "floor", floor);
         return brain;
     }
+
+    static Transform Bone(GameObject model, string name) =>
+        model.GetComponentsInChildren<Transform>().First(bone => bone.name == name);
 
     // Um estado para cada animação do modelo, sem setas entre eles: quem troca é o BossBrain
     static AnimatorController BuildBossMoves()
@@ -1144,11 +1210,7 @@ public static class GameAssembler
         Text vitals = Label(goals, "Vitais", "Pontos vitais: 0 de 3", 42, cream, TextAnchor.MiddleCenter, new Rect(0f, 58f, 470f, 64f));
         Text remaining = Label(goals, "Inteiros", objects + " objetos inteiros", 30, gold, TextAnchor.MiddleCenter, new Rect(0f, 14f, 470f, 44f));
 
-        Image aim = new GameObject("Mira", typeof(RectTransform)).AddComponent<Image>();
-        aim.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
-        aim.color = new Color(1f, 1f, 1f, 0.85f);
-        aim.raycastTarget = false;
-        Pin(aim.rectTransform, screen.transform, middle, Vector2.zero, new Vector2(14f, 14f));
+        Dot(screen.transform, "Mira", 14f).color = new Color(1f, 1f, 1f, 0.85f);
 
         RectTransform hint = Panel(screen.transform, "Dica", bottom, new Vector2(0f, 60f), new Vector2(1240f, 84f));
         Label(hint, "Texto", "WASD anda   •   Mouse olha   •   Segure o botão esquerdo para bater   •   R recomeça", 32, cream,
@@ -1189,6 +1251,92 @@ public static class GameAssembler
         Set(hud, "speechText", speechText);
         SetLayer(screen, 5);   // camada UI do Unity
         return hud;
+    }
+
+    // Vida do jogador embaixo, à esquerda; chefe embaixo do quadro dos pontos vitais. Só aparecem quando ele chega.
+    static void BuildDefenseHud(GameHud hud, GameManager game, PlayerAttack attack, PlayerHealth player, BossBrain boss)
+    {
+        Color cream = Hex("FFF6E0"), gold = Hex("F0BE3C"), empty = new Color(1f, 1f, 1f, 0.14f);
+        Transform screen = hud.transform;
+
+        RectTransform life = Panel(screen, "Vida", Vector2.zero, new Vector2(36f, 36f), new Vector2(330f, 104f));
+        Label(life, "Nome", "Vida", 30, cream, TextAnchor.MiddleLeft, new Rect(24f, 50f, 150f, 44f));
+        Text lifeText = Label(life, "Quanto", "100", 38, cream, TextAnchor.MiddleCenter, new Rect(226f, 50f, 90f, 44f));
+        Bar(life, "Fundo da vida", new Vector2(22f, 22f), new Vector2(286f, 24f), empty);
+        Image lifeBar = Bar(life, "Barra da vida", new Vector2(22f, 22f), new Vector2(286f, 24f), Hex("6BC46D"));
+        life.gameObject.SetActive(false);
+
+        RectTransform duel = Panel(screen, "Chefe", Vector2.one, new Vector2(-36f, -184f), new Vector2(470f, 118f));
+        Text bossText = Label(duel, "Situacao", "Derrube o chefe", 34, gold, TextAnchor.MiddleCenter, new Rect(0f, 58f, 470f, 50f));
+        Image openBar = Bar(duel, "Barra da blindagem", new Vector2(35f, 24f), new Vector2(400f, 22f), gold);
+        openBar.gameObject.SetActive(false);
+        Image[] marks = new Image[boss.GetComponent<BossHealth>().HitsToStun];
+        for (int i = 0; i < marks.Length; i++)
+        {
+            marks[i] = Dot(duel, "Golpe " + (i + 1), 34f);
+            Pin(marks[i].rectTransform, duel, Vector2.zero, new Vector2(218f + 58f * (i - (marks.Length - 1) / 2f), 18f), new Vector2(34f, 34f));
+        }
+        duel.gameObject.SetActive(false);
+
+        // Cobrem a tela toda, atrás dos painéis
+        Image darkness = new GameObject("Desmaio", typeof(RectTransform)).AddComponent<Image>();
+        darkness.color = new Color(0.02f, 0.02f, 0.025f, 0f);
+        Cover(darkness, screen);
+        RawImage hurt = Picture(screen, "Dano", 1920f, 1080f);
+        hurt.color = new Color(1f, 1f, 1f, 0f);
+        Cover(hurt, screen);
+
+        DefenseHud defense = screen.gameObject.AddComponent<DefenseHud>();
+        Set(defense, "game", game);
+        Set(defense, "hud", hud);
+        Set(defense, "attack", attack);
+        Set(defense, "player", player);
+        Set(defense, "boss", boss);
+        Set(defense, "bossHealth", boss.GetComponent<BossHealth>());
+        Set(defense, "lifePanel", life.gameObject);
+        Set(defense, "lifeText", lifeText);
+        Set(defense, "lifeBar", lifeBar);
+        Set(defense, "healthy", Hex("6BC46D"));
+        Set(defense, "weak", Hex("E0452F"));
+        Set(defense, "hurtTint", hurt);
+        Set(defense, "darkness", darkness);
+        Set(defense, "bossPanel", duel.gameObject);
+        Set(defense, "bossText", bossText);
+        Set(defense, "hitMarks", marks);
+        Set(defense, "openBar", openBar);
+        Set(defense, "markOff", empty);
+        Set(defense, "markOn", Hex("E4772E"));
+        foreach (Component part in new Component[] { life, duel, darkness, hurt }) SetLayer(part.gameObject, 5);
+    }
+
+    static Image Bar(RectTransform parent, string name, Vector2 position, Vector2 size, Color color)
+    {
+        RectTransform bar = Panel(parent, name, Vector2.zero, position, size);
+        Image image = bar.GetComponent<Image>();
+        image.pixelsPerUnitMultiplier = 1f;
+        image.color = color;
+        return image;
+    }
+
+    static Image Dot(Transform parent, string name, float size)
+    {
+        Image dot = new GameObject(name, typeof(RectTransform)).AddComponent<Image>();
+        dot.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+        dot.raycastTarget = false;
+        Pin(dot.rectTransform, parent, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size, size));
+        return dot;
+    }
+
+    static void Cover(Graphic graphic, Transform screen)
+    {
+        RectTransform rect = graphic.rectTransform;
+        graphic.raycastTarget = false;
+        rect.SetParent(screen, false);
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = rect.sizeDelta = Vector2.zero;
+        rect.SetAsFirstSibling();
     }
 
     // A imagem do andar tem 25 pixels por metro e aparece na metade do tamanho, para continuar nítida em telas grandes
@@ -1364,6 +1512,12 @@ public static class GameAssembler
         {
             case int number:
                 property.intValue = number;
+                break;
+            case float amount:
+                property.floatValue = amount;
+                break;
+            case Color color:
+                property.colorValue = color;
                 break;
             case Tool tool:
                 property.enumValueIndex = (int)tool;

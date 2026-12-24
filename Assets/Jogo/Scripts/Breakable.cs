@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.AI;
 
 public enum Tool { Hands, Extinguisher, Sledgehammer }
 
@@ -26,7 +27,11 @@ public class Breakable : MonoBehaviour
     public int Price => price;
     public Tool MinTool => minTool;
     public bool IsBroken { get; private set; }
-    public bool Locked { get; set; }   // blindagem do último ponto vital
+    public bool Locked { get; set; }            // blindagem do último ponto vital
+    public bool Carried { get; private set; }   // na mão do chefe, ou voando
+
+    // Com alguma coisa em cima não dá para levantar
+    public bool CanBePickedUp => !IsBroken && !Carried && System.Array.TrueForAll(itemsOnTop, item => item == null || item.Carried);
 
     Vector3 home;
     Coroutine shaking;
@@ -36,7 +41,7 @@ public class Breakable : MonoBehaviour
     // Devolve false quando o golpe não faz efeito
     public bool TakeHit(Tool tool, int damage, Vector3 hitPoint, Vector3 direction)
     {
-        if (IsBroken || Locked || tool < minTool) return false;
+        if (IsBroken || Locked || Carried || tool < minTool) return false;
 
         toughness -= damage;
         if (toughness <= 0)
@@ -51,15 +56,32 @@ public class Breakable : MonoBehaviour
         return true;
     }
 
+    // O chefe pegou: não bate em mais nada nem segura mais nada. Devolve o espaço que o objeto ocupava.
+    public Bounds PickUp()
+    {
+        Carried = true;
+        StopAllCoroutines();   // a tremidinha
+        transform.localPosition = home;
+
+        Bounds area = Area();
+        ReleaseDebris(area);
+        foreach (Collider part in GetComponentsInChildren<Collider>()) part.enabled = false;
+        if (TryGetComponent(out NavMeshObstacle obstacle)) obstacle.enabled = false;
+        return area;
+    }
+
+    // Quebra onde estiver, sem contar resistência
+    public void Smash(Vector3 hitPoint, Vector3 direction) => Break(hitPoint, direction);
+
     void Break(Vector3 hitPoint, Vector3 direction)
     {
         if (IsBroken) return;
         IsBroken = true;
-        transform.localPosition = home;
+        if (!Carried) transform.localPosition = home;
 
         // O que está em cima da mesa vai junto
         foreach (Breakable item in itemsOnTop)
-            if (item != null) item.Break(item.transform.position, direction);
+            if (item != null && !item.Carried) item.Break(item.transform.position, direction);
 
         foreach (Rigidbody item in looseItems)
         {
@@ -69,11 +91,7 @@ public class Breakable : MonoBehaviour
             item.angularVelocity = Random.insideUnitSphere * 5f;
         }
 
-        // Cacos antigos apoiados neste objeto voltam a cair
-        Bounds area = new Bounds(transform.position, Vector3.zero);
-        foreach (Collider part in GetComponentsInChildren<Collider>()) area.Encapsulate(part.bounds);
-        area.Expand(0.4f);
-        Debris.Release(area);
+        if (!Carried) ReleaseDebris(Area());
 
         // Troca a versão inteira pela versão em pedaços
         if (brokenPrefab != null)
@@ -84,10 +102,30 @@ public class Breakable : MonoBehaviour
         Destroy(gameObject);
     }
 
+    Bounds Area()
+    {
+        Collider[] parts = GetComponentsInChildren<Collider>();
+        Bounds area = parts.Length > 0 ? parts[0].bounds : new Bounds(transform.position, Vector3.zero);
+        foreach (Collider part in parts) area.Encapsulate(part.bounds);
+        return area;
+    }
+
+    // Cacos antigos apoiados neste objeto voltam a cair
+    static void ReleaseDebris(Bounds area)
+    {
+        area.Expand(0.4f);
+        Debris.Release(area);
+    }
+
     void Scatter(GameObject pieces, Vector3 hitPoint, Vector3 direction)
     {
         direction.y = 0f;
         direction.Normalize();
+
+        // Quebrou no ar: os pedaços que ficariam fixos no chão também caem
+        if (Carried)
+            foreach (Collider part in pieces.GetComponentsInChildren<Collider>())
+                if (part.attachedRigidbody == null) part.gameObject.AddComponent<Rigidbody>().mass = 0.5f;
 
         foreach (Rigidbody piece in pieces.GetComponentsInChildren<Rigidbody>())
         {

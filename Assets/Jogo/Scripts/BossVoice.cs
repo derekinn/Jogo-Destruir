@@ -7,19 +7,30 @@ public class BossVoice : MonoBehaviour
     [SerializeField] GameManager game;
     [SerializeField] GameHud hud;
     [SerializeField] AudioSource mouth;
-    [SerializeField] AudioClip threat, plea;
+    [SerializeField] AudioClip threat, plea, complaint;
     [SerializeField] float threatDelay = 5.3f;   // espera a sirene terminar
+
+    [Header("Pancadas")]
+    [SerializeField] BossHealth health;
+    [SerializeField] AudioClip[] hurtSounds = new AudioClip[0];
+    [SerializeField] AudioClip fallSound;
+
+    bool complained;
 
     void OnEnable()
     {
         game.VitalFell += OnVitalFell;
         game.StateChanged += OnStateChanged;
+        health.Hurt += OnHurt;
+        health.StunChanged += OnStunChanged;
     }
 
     void OnDisable()
     {
         game.VitalFell -= OnVitalFell;
         game.StateChanged -= OnStateChanged;
+        health.Hurt -= OnHurt;
+        health.StunChanged -= OnStunChanged;
     }
 
     void OnVitalFell(int down)
@@ -30,7 +41,35 @@ public class BossVoice : MonoBehaviour
 
     void OnStateChanged(GameState state)
     {
-        if (state == GameState.Won) mouth.Stop();
+        if (state != GameState.Won) return;
+        StopAllCoroutines();
+        mouth.Stop();
+    }
+
+    void OnHurt()
+    {
+        if (hurtSounds.Length > 0) PlayHere(hurtSounds[Random.Range(0, hurtSounds.Length)]);
+    }
+
+    void OnStunChanged(bool down)
+    {
+        if (!down) return;
+        PlayHere(fallSound);
+        if (complained) return;
+        complained = true;
+        StartCoroutine(Complain());
+    }
+
+    // Só no primeiro tombo, já no chão
+    IEnumerator Complain()
+    {
+        yield return new WaitForSeconds(1.1f);
+        Speak("CHEFE", "Você sabe quanto isso custa?", complaint);
+    }
+
+    void PlayHere(AudioClip sound)
+    {
+        if (sound != null) AudioSource.PlayClipAtPoint(sound, transform.position + Vector3.up);
     }
 
     IEnumerator Threaten()
