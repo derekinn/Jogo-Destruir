@@ -7,7 +7,7 @@ public class BossVoice : MonoBehaviour
     [SerializeField] GameManager game;
     [SerializeField] GameHud hud;
     [SerializeField] AudioSource mouth;
-    [SerializeField] AudioClip threat, plea, complaint;
+    [SerializeField] AudioClip threat, plea, complaint, dismissal;
     [SerializeField] float threatDelay = 5.3f;   // espera a sirene terminar
 
     [Header("Pancadas")]
@@ -44,6 +44,7 @@ public class BossVoice : MonoBehaviour
         if (state != GameState.Won) return;
         StopAllCoroutines();
         mouth.Stop();
+        PlayHere(fallSound);
     }
 
     void OnHurt()
@@ -80,6 +81,9 @@ public class BossVoice : MonoBehaviour
 
     // Ao sair do elevador
     public void Plead() => Speak("CHEFE", "Tá bom, a gente conversa sobre o aumento!\nSó não encosta no último!", plea);
+
+    // Quando a luta final começa
+    public void Dismiss() => Speak("CHEFE", "Agora é pessoal.\nEstá demitido!", dismissal);
 
     void Speak(string speaker, string words, AudioClip voice)
     {

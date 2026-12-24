@@ -165,6 +165,7 @@ public static class GameAssembler
             BuildShields(vitals);
             BuildMap(hud.transform, player, furniture, vitals, boss);
             BuildDefenseHud(hud, game, player, health, boss);
+            BuildVictoryScreen(hud, game, player);
 
             EditorSceneManager.SaveScene(scene, scenePath);
             AddToBuild(scenePath);
@@ -202,8 +203,8 @@ public static class GameAssembler
         }
 
         List<string> missing = needed.Where(name => LoadModel(name) == null).Select(name => "Modelos/" + name).ToList();
-        missing.AddRange(MapPictures.Append("Chefe_rosto").Append("Dano").Where(name => LoadPicture(name) == null).Select(name => "Imagens/" + name));
-        missing.AddRange(ArrivalSounds.Concat(DefenseSounds).Where(name => Sound(name) == null).Select(name => "Sons/" + name));
+        missing.AddRange(MapPictures.Append("Chefe_rosto").Append("Dano").Append("Carimbo").Where(name => LoadPicture(name) == null).Select(name => "Imagens/" + name));
+        missing.AddRange(ArrivalSounds.Concat(DefenseSounds).Concat(FightSounds).Where(name => Sound(name) == null).Select(name => "Sons/" + name));
         return missing.Count == 0 ||
                Refuse("Faltam arquivos na pasta " + root + ":\n" + string.Join(", ", missing) +
                       "\n\nBaixe a pasta Jogo inteira de novo e tente outra vez.");
@@ -1064,6 +1065,8 @@ public static class GameAssembler
         "arremesso", "jogador_apanha_1", "jogador_apanha_2", "jogador_cai",
     };
 
+    static readonly string[] FightSounds = { "chefe_demitido", "carimbo" };
+
     // Uma caixa de vidro para cada ponto vital, na mesma ordem deles. Só a do último sobe.
     static readonly string[] ShieldModels = { "Blindagem_servidor", "Blindagem_gerador", "Blindagem_cofre" };
 
@@ -1125,6 +1128,7 @@ public static class GameAssembler
         Set(voice, "threat", Sound("chefe_bronca"));
         Set(voice, "plea", Sound("chefe_pedido"));
         Set(voice, "complaint", Sound("chefe_custo"));
+        Set(voice, "dismissal", Sound("chefe_demitido"));
         Set(voice, "hurtSounds", Sounds("chefe_apanha"));
         Set(voice, "fallSound", Sound("chefe_cai"));
 
@@ -1227,12 +1231,6 @@ public static class GameAssembler
         Text speechText = Label(speech, "Texto da fala", "", 38, cream, TextAnchor.MiddleLeft, new Rect(194f, 12f, 940f, 122f));
         speech.gameObject.SetActive(false);
 
-        RectTransform finished = Panel(screen.transform, "Final", middle, new Vector2(0f, 130f), new Vector2(1000f, 350f));
-        Label(finished, "Titulo", "EMPRESA DESTRUÍDA", 76, gold, TextAnchor.MiddleCenter, new Rect(0f, 222f, 1000f, 110f));
-        Text finishedText = Label(finished, "Resultado", "", 40, cream, TextAnchor.MiddleCenter, new Rect(0f, 92f, 1000f, 130f));
-        Label(finished, "Recomeco", "Aperte R para recomeçar ou continue quebrando", 32, cream, TextAnchor.MiddleCenter, new Rect(0f, 22f, 1000f, 56f));
-        finished.gameObject.SetActive(false);
-
         GameHud hud = screen.AddComponent<GameHud>();
         Set(hud, "game", game);
         Set(hud, "player", player);
@@ -1243,9 +1241,6 @@ public static class GameAssembler
         Set(hud, "hint", hint.gameObject);
         Set(hud, "messageBox", message.gameObject);
         Set(hud, "messageText", messageText);
-        Set(hud, "finished", finished.gameObject);
-        Set(hud, "finishedText", finishedText);
-        Set(hud, "finishedSound", Sound("sala_destruida"));
         Set(hud, "speech", speech.gameObject);
         Set(hud, "speakerText", speaker);
         Set(hud, "speechText", speechText);
@@ -1268,8 +1263,10 @@ public static class GameAssembler
 
         RectTransform duel = Panel(screen, "Chefe", Vector2.one, new Vector2(-36f, -184f), new Vector2(470f, 118f));
         Text bossText = Label(duel, "Situacao", "Derrube o chefe", 34, gold, TextAnchor.MiddleCenter, new Rect(0f, 58f, 470f, 50f));
-        Image openBar = Bar(duel, "Barra da blindagem", new Vector2(35f, 24f), new Vector2(400f, 22f), gold);
-        openBar.gameObject.SetActive(false);
+        Image bossBack = Bar(duel, "Fundo do chefe", new Vector2(35f, 24f), new Vector2(400f, 22f), empty);
+        Image bossBar = Bar(duel, "Barra do chefe", new Vector2(35f, 24f), new Vector2(400f, 22f), gold);
+        bossBack.gameObject.SetActive(false);
+        bossBar.gameObject.SetActive(false);
         Image[] marks = new Image[boss.GetComponent<BossHealth>().HitsToStun];
         for (int i = 0; i < marks.Length; i++)
         {
@@ -1303,10 +1300,47 @@ public static class GameAssembler
         Set(defense, "bossPanel", duel.gameObject);
         Set(defense, "bossText", bossText);
         Set(defense, "hitMarks", marks);
-        Set(defense, "openBar", openBar);
+        Set(defense, "bossBarBack", bossBack.gameObject);
+        Set(defense, "bossBar", bossBar);
+        Set(defense, "openColor", gold);
+        Set(defense, "bossColor", Hex("E0452F"));
         Set(defense, "markOff", empty);
         Set(defense, "markOn", Hex("E4772E"));
         foreach (Component part in new Component[] { life, duel, darkness, hurt }) SetLayer(part.gameObject, 5);
+    }
+
+    // Um pedido de aumento em papel, que leva o carimbo quando o chefe cai
+    static void BuildVictoryScreen(GameHud hud, GameManager game, PlayerAttack player)
+    {
+        Color ink = Hex("2B2F36"), pencil = Hex("6B6459");
+        RectTransform paper = Panel(hud.transform, "Final", new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(1040f, 620f));
+        Image sheet = paper.GetComponent<Image>();
+        sheet.color = Hex("FFF6E0");
+        sheet.pixelsPerUnitMultiplier = 1f;
+
+        Label(paper, "Titulo", "PEDIDO DE AUMENTO", 64, ink, TextAnchor.MiddleLeft, new Rect(60f, 500f, 920f, 90f));
+        Bar(paper, "Linha", new Vector2(60f, 490f), new Vector2(920f, 6f), ink);
+        Text request = Label(paper, "Valor pedido", "", 40, ink, TextAnchor.MiddleLeft, new Rect(60f, 416f, 920f, 56f));
+        Text damage = Label(paper, "Prejuizo final", "", 40, ink, TextAnchor.MiddleLeft, new Rect(60f, 356f, 920f, 56f));
+        Text raise = Label(paper, "Comparacao", "", 40, ink, TextAnchor.MiddleLeft, new Rect(60f, 296f, 920f, 56f));
+        RawImage stamp = Picture(paper, "Carimbo", 520f, 260f);
+        stamp.rectTransform.anchoredPosition = new Vector2(200f, -110f);
+        stamp.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 7f);
+        Label(paper, "Recomeco", "Aperte R para jogar de novo ou continue quebrando", 30, pencil, TextAnchor.MiddleCenter, new Rect(0f, 14f, 1040f, 50f));
+        paper.gameObject.SetActive(false);
+
+        VictoryScreen victory = hud.gameObject.AddComponent<VictoryScreen>();
+        Set(victory, "game", game);
+        Set(victory, "hud", hud);
+        Set(victory, "view", player.GetComponentInChildren<CameraShake>());
+        Set(victory, "paper", paper.gameObject);
+        Set(victory, "requestText", request);
+        Set(victory, "damageText", damage);
+        Set(victory, "raiseText", raise);
+        Set(victory, "stamp", stamp);
+        Set(victory, "paperSound", Sound("sala_destruida"));
+        Set(victory, "stampSound", Sound("carimbo"));
+        SetLayer(paper.gameObject, 5);
     }
 
     static Image Bar(RectTransform parent, string name, Vector2 position, Vector2 size, Color color)

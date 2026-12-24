@@ -35,6 +35,15 @@ public class PlayerHealth : MonoBehaviour
         startTurn = transform.rotation;
     }
 
+    void OnEnable() => game.StateChanged += OnStateChanged;
+    void OnDisable() => game.StateChanged -= OnStateChanged;
+
+    // A luta final começa sempre de igual para igual
+    void OnStateChanged(GameState state)
+    {
+        if (state == GameState.Fighting) Health = maxHealth;
+    }
+
     public void TakeHit(int damage)
     {
         if (IsDown || (game.State != GameState.Defending && game.State != GameState.Fighting)) return;

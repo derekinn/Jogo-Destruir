@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-// Prejuízo, pontos vitais, avisos e tela final. O R recomeça.
+// Prejuízo, pontos vitais, avisos e falas do chefe. O R recomeça.
 public class GameHud : MonoBehaviour
 {
     [SerializeField] GameManager game;
@@ -19,9 +19,6 @@ public class GameHud : MonoBehaviour
     [SerializeField] GameObject hint;
     [SerializeField] GameObject messageBox;
     [SerializeField] Text messageText;
-    [SerializeField] GameObject finished;
-    [SerializeField] Text finishedText;
-    [SerializeField] AudioClip finishedSound;
 
     [Header("Fala do chefe")]
     [SerializeField] GameObject speech;
@@ -30,11 +27,12 @@ public class GameHud : MonoBehaviour
     static readonly CultureInfo Brazil = new CultureInfo("pt-BR");
     InputAction restart;
     float pop;           // pulinho do número
-    float messageEnds, finishedEnds;
+    float messageEnds;
     string words;        // fala inteira; na tela, as letras vão aparecendo
     float speechStarts, speechEnds, lettersPerSecond;
 
     public bool BossIsSpeaking => speech.activeSelf;
+    public int PromisedRaise => promisedRaise;
 
     void Awake() => restart = new InputAction("Recomeçar", InputActionType.Button, "<Keyboard>/r");
 
@@ -62,7 +60,6 @@ public class GameHud : MonoBehaviour
 
     void Start()
     {
-        finished.SetActive(false);
         Refresh();
         Say("Destrua os três pontos vitais: servidor, gerador e cofre", 8f);
     }
@@ -73,7 +70,6 @@ public class GameHud : MonoBehaviour
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
 
         if (messageBox.activeSelf && Time.time >= messageEnds) messageBox.SetActive(false);
-        if (finished.activeSelf && Time.time >= finishedEnds) finished.SetActive(false);   // dá para continuar quebrando
 
         if (speech.activeSelf)
         {
@@ -129,12 +125,6 @@ public class GameHud : MonoBehaviour
 
         messageBox.SetActive(false);
         speech.SetActive(false);
-        finished.SetActive(true);
-        finishedEnds = Time.time + 12f;
-        finishedText.text = "Prejuízo de R$ " + game.Damage.ToString("N0", Brazil) + "\n" + Compare(game.Damage, promisedRaise);
-        Camera view = Camera.main;
-        if (finishedSound != null && view != null)
-            AudioSource.PlayClipAtPoint(finishedSound, view.transform.position);
     }
 
     void OnToolChanged(Tool tool) =>

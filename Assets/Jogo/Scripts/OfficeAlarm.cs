@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-// Luz e sirenes do andar. A cada ponto vital que cai, a luz falha e volta mais fraca.
+// Luz e sirenes do andar. A cada ponto vital que cai, a luz falha e volta mais fraca; no último, quase tudo apaga.
 // No primeiro, as sirenes também tocam, e as luzes vermelhas ficam acesas até o fim.
 public class OfficeAlarm : MonoBehaviour
 {
@@ -22,7 +22,7 @@ public class OfficeAlarm : MonoBehaviour
     [SerializeField] Light[] lamps = new Light[0];
     [SerializeField] Renderer[] ceilings = new Renderer[0];     // salas que usam o material das luminárias
     [SerializeField] Material lampGlow;
-    [SerializeField] float[] powerLeft = { 1f, 0.8f, 0.62f };   // quanto sobra de luz com 0, 1 e 2 pontos vitais no chão
+    [SerializeField] float[] powerLeft = { 1f, 0.8f, 0.62f, 0.3f };   // quanto sobra de luz com 0, 1, 2 e 3 pontos vitais no chão
     [SerializeField] AudioSource failureSound;
 
     [Header("Sirenes")]
@@ -33,6 +33,7 @@ public class OfficeAlarm : MonoBehaviour
     [SerializeField] float sirenSeconds = 3f;                   // duas voltas do som
     [SerializeField] float beaconPower = 3f;                    // com a sirene tocando
     [SerializeField] float beaconPowerAfter = 1f;               // depois que ela para
+    [SerializeField] float beaconPowerFight = 2f;               // na luta final, com o teto quase apagado
 
     float level = 1f;      // luz do teto agora
     float beacon;          // força das luzes vermelhas agora, 0 apagadas
@@ -69,7 +70,7 @@ public class OfficeAlarm : MonoBehaviour
         siren.Stop();
         StartCoroutine(Fail(powerLeft[down]));
         if (down == 1) StartCoroutine(SoundSiren());
-        else beacon = beaconPowerAfter;
+        else beacon = down == game.VitalsTotal ? beaconPowerFight : beaconPowerAfter;
     }
 
     void Update()

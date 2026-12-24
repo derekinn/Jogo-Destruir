@@ -1,6 +1,6 @@
 # Jogo-Destruir
 
-Primeira pessoa, em Unity. Prometeram um aumento, não deram, e agora você quebra a empresa inteira até derrubar os três pontos vitais: servidor, gerador e cofre.
+Primeira pessoa, em Unity. Prometeram um aumento, não deram, e agora você quebra a empresa inteira até derrubar os três pontos vitais, servidor, gerador e cofre, e vencer o chefe.
 
 ## Abrir pela primeira vez
 
@@ -65,7 +65,8 @@ Para mudar, selecione **Tela > Mapa** na cena e, no componente **Minimap**:
 5. Quando cai o primeiro ponto vital, a luz falha e volta mais fraca, a sirene toca e o chefe ameaça pelo alto-falante.
 6. Quando cai o segundo, a luz falha de novo. O chefe sai do elevador pedindo calma, vai até a sala do último, arromba a porta se ela ainda estiver inteira e fica de guarda. A ordem não importa: ele vai sempre para o que sobrou.
 7. O último ponto vital fica dentro de uma blindagem de vidro. Bater nela não adianta: ela só abre enquanto o chefe está caído.
-8. Por enquanto o jogo termina quando cai o terceiro ponto vital, e o chefe cai junto.
+8. Quando o último cai, quase toda a luz apaga e a luta final começa. O chefe levanta, a barra de vida dele aparece e ele persegue você pela empresa.
+9. Quando a vida dele acaba, você vence: o seu pedido de aumento aparece com o carimbo "AUMENTO APROVADO" e o prejuízo total. Aperte R para jogar de novo ou continue quebrando.
 
 ## A defesa
 
@@ -75,11 +76,18 @@ Para mudar, selecione **Tela > Mapa** na cena e, no componente **Minimap**:
 - **Quanto mais você quebrou antes, menos ele arremessa:** com mais de 60% da empresa inteira, um arremesso a cada 2 segundos; entre 30% e 60%, a cada 3; abaixo disso, a cada 5. O que ele arremessa também conta no prejuízo.
 - **Sua vida:** 100 pontos, que aparecem quando ele chega. Se acabar, você desmaia e acorda na recepção com a vida cheia. O que quebrou continua quebrado.
 
+## A luta final
+
+- **Vida do chefe:** 60 pontos. Cada golpe de marreta tira 4, então são 15 golpes.
+- **Ele não para:** vai atrás de você em qualquer sala. Você anda mais rápido que ele.
+- **Soco e arremesso:** iguais aos da defesa, mas a menos de 4 metros ele não arremessa: vem direto dar soco. Quem fica parado trocando golpes perde: recue quando ele armar o braço e volte a bater.
+- **Se você desmaiar:** acorda na recepção com a vida cheia, e o chefe também recupera a dele. O que quebrou continua quebrado.
+
 ## O chefe
 
 O modelo, com esqueleto e seis animações (parado, andar, socar, arremessar, cair e levantar), está em `Modelos/Chefe.fbx`. Na cena:
 
-- **Chefe:** o componente **Boss Brain** decide o que ele faz e tem a força do soco e do arremesso. **Boss Health** tem os golpes para derrubar e o tempo no chão. O **Nav Mesh Agent** tem a velocidade.
+- **Chefe:** o componente **Boss Brain** decide o que ele faz e tem a força do soco e do arremesso. **Boss Health** tem os golpes para derrubar, o tempo no chão e a vida dele na luta (**Max Health**). A velocidade está no **Nav Mesh Agent** e, na luta, em **Chase Speed**, no **Boss Brain**.
 - **Jogador:** o componente **Player Health** tem a sua vida.
 - **Blindagens:** as três caixas de vidro. Só a do último ponto vital sobe.
 - **Guarda do chefe:** os lugares onde ele fica. Dá para arrastar.
@@ -95,6 +103,7 @@ A voz dele ainda é provisória: um resmungo feito no computador, com a fala esc
 | `chefe_bronca.wav` | "Isso vai sair do seu salário!" |
 | `chefe_pedido.wav` | "Tá bom, a gente conversa sobre o aumento! Só não encosta no último!" |
 | `chefe_custo.wav` | "Você sabe quanto isso custa?", no primeiro tombo |
+| `chefe_demitido.wav` | "Agora é pessoal. Está demitido!", no começo da luta |
 
 ## Pastas de `Assets/Jogo`
 
@@ -105,7 +114,7 @@ A voz dele ainda é provisória: um resmungo feito no computador, com a fala esc
 | `Modelos` | Objetos, portas e salas em FBX, inteiros e quebrados |
 | `Sons` | Sons provisórios |
 | `Fontes` | Baloo 2, com a licença OFL |
-| `Imagens` | Desenhos do mapa, o rosto do chefe e as bordas vermelhas da pancada |
+| `Imagens` | Desenhos do mapa, o rosto do chefe, as bordas vermelhas da pancada e o carimbo da vitória |
 | `Ajustes` | Criada pelo montador: visual da câmera, animações do chefe e o chão por onde ele anda |
 
 "Montar empresa" pode rodar de novo, mas refaz os prefabs e a cena: o que você mudou neles se perde. Só os materiais ficam. Faça um commit antes.

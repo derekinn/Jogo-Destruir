@@ -9,8 +9,9 @@ public class BossHealth : MonoBehaviour
     [SerializeField] int maxHealth = 60;
 
     public bool Ready { get; set; }              // em pé e fora do elevador: dá para acertar
-    public bool IsStunned { get; private set; }  // caído, com a blindagem aberta
+    public bool IsStunned => stunned && game.State == GameState.Defending;   // caído, com a blindagem aberta
     public int Health { get; private set; }
+    public int MaxHealth => maxHealth;
     public int HitsTaken { get; private set; }
     public int HitsToStun => hitsToStun;
     public float StunLeft => IsStunned ? Mathf.Clamp((stunEnds - Time.time) / stunSeconds, 0f, 1f) : 0f;
@@ -18,6 +19,7 @@ public class BossHealth : MonoBehaviour
     public event Action Hurt;                // apanhou e continua em pé
     public event Action<bool> StunChanged;   // caiu (true) ou vai levantar (false)
 
+    bool stunned;
     float stunEnds;
 
     void Awake() => Health = maxHealth;
@@ -46,17 +48,21 @@ public class BossHealth : MonoBehaviour
         return false;
     }
 
-    // O jogador desmaiou: a contagem recomeça
-    public void ForgetHits() => HitsTaken = 0;
+    // O jogador desmaiou: esta parte recomeça
+    public void StartOver()
+    {
+        HitsTaken = 0;
+        Health = maxHealth;
+    }
 
     void Update()
     {
-        if (IsStunned && Time.time >= stunEnds && game.State == GameState.Defending) SetStunned(false);
+        if (IsStunned && Time.time >= stunEnds) SetStunned(false);
     }
 
     void SetStunned(bool value)
     {
-        IsStunned = value;
+        stunned = value;
         HitsTaken = 0;
         if (value)
         {

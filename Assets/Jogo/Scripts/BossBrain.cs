@@ -6,6 +6,7 @@ using UnityEngine.AI;
 // Cabeça do chefe. Ele espera no elevador e desce quando sobra um ponto vital: vai até a sala,
 // arromba a porta se ela ainda estiver inteira e defende o lugar. De perto dá soco; de longe
 // arremessa o que o jogador deixou inteiro. Três golpes derrubam, e a blindagem abre enquanto ele está no chão.
+// Quando o último ponto vital cai, ele larga a guarda e persegue o jogador pela empresa.
 public class BossBrain : MonoBehaviour
 {
     // Estados do Chefe.controller, que têm os nomes das animações do modelo
@@ -43,6 +44,11 @@ public class BossBrain : MonoBehaviour
     [SerializeField] Breakable[] throwables = new Breakable[0];   // o que cabe na mão dele
     [SerializeField] AudioClip throwSound;
 
+    [Header("Luta final")]
+    [SerializeField] float chaseSpeed = 3.2f;    // o jogador anda a 4
+    [SerializeField] float angryDelay = 2f;      // no chão, enquanto a luz falha
+    [SerializeField] float chargeDistance = 4f;  // mais perto que isso ele não para para arremessar: vem dar soco
+
     public bool Arrived { get; private set; }   // já está no andar
     public bool OnGuard { get; private set; }   // já chegou ao ponto vital
 
@@ -50,6 +56,7 @@ public class BossBrain : MonoBehaviour
     string playing;
     bool leaving;     // saindo do elevador, ainda sem o agente
     bool acting;      // no meio de um soco ou de um arremesso
+    GuardPost post;   // o do último ponto vital
     ThrownItem held;
     Vector3 aim;      // onde o jogador estava quando ele olhou pela última vez
     Vector3? destination;
@@ -61,14 +68,16 @@ public class BossBrain : MonoBehaviour
     {
         game.StateChanged += OnStateChanged;
         health.StunChanged += OnStunChanged;
-        player.Fell += health.ForgetHits;
+        player.Fell += health.StartOver;
+        player.Returned += OnPlayerReturned;
     }
 
     void OnDisable()
     {
         game.StateChanged -= OnStateChanged;
         health.StunChanged -= OnStunChanged;
-        player.Fell -= health.ForgetHits;
+        player.Fell -= health.StartOver;
+        player.Returned -= OnPlayerReturned;
     }
 
     void OnDestroy() => floorInstance.Remove();
@@ -77,7 +86,23 @@ public class BossBrain : MonoBehaviour
     void OnStateChanged(GameState state)
     {
         if (state == GameState.Defending) StartCoroutine(ComeDown());
+        if (state == GameState.Fighting)
+        {
+            Interrupt();
+            StartCoroutine(GetAngry());
+        }
         if (state == GameState.Won) GiveUp();
+    }
+
+    // Na luta, o desmaio recomeça a briga: o jogador na recepção e ele onde ficava de guarda.
+    // A tela ainda está preta, então ninguém vê a mudança.
+    void OnPlayerReturned()
+    {
+        if (game.State != GameState.Fighting) return;
+        Interrupt();
+        agent.Warp(post.transform.position);
+        transform.rotation = post.transform.rotation;
+        StartCoroutine(Fight());
     }
 
     void OnStunChanged(bool down)
@@ -131,10 +156,10 @@ public class BossBrain : MonoBehaviour
     // A cada quadro ele escolhe: brigar, abrir a porta, voltar para o posto ou arremessar
     IEnumerator Defend()
     {
-        GuardPost post = Array.Find(posts, p => p.Vital == game.LastVital);
+        post = Array.Find(posts, p => p.Vital == game.LastVital);
         while (true)
         {
-            if (WantsToPunch(post))
+            if (WantsToPunch())
             {
                 if (Flat(player.transform.position - transform.position) > punchReach - 0.15f) GoTo(player.transform.position);
                 else
@@ -158,7 +183,41 @@ public class BossBrain : MonoBehaviour
         }
     }
 
-    bool WantsToPunch(GuardPost post)
+    // Persegue sem parar. De perto, soco; de longe, arremesso.
+    // Não há onde se esconder: ele tem a largura do jogador e passa onde o jogador passa.
+    IEnumerator Fight()
+    {
+        agent.speed = chaseSpeed;
+        while (true)
+        {
+            Vector3 target = player.transform.position;
+            float distance = Flat(target - transform.position);
+            if (player.IsDown) Stop();
+            else if (distance < punchReach - 0.15f && Sees(1))
+            {
+                Stop();
+                if (TurnTo(target) && Time.time >= nextPunch) yield return PunchPlayer();
+            }
+            else if (distance > chargeDistance && Time.time >= nextThrow && CanThrow() && FindThrowable() != null)
+            {
+                Stop();
+                if (TurnTo(target)) yield return ThrowSomething();
+            }
+            else GoTo(target);
+            yield return null;
+        }
+    }
+
+    // O último ponto vital caiu com ele no chão. Ele levanta, e agora é pessoal.
+    IEnumerator GetAngry()
+    {
+        health.Ready = false;
+        yield return new WaitForSeconds(angryDelay);
+        voice.Dismiss();
+        yield return StandUp();
+    }
+
+    bool WantsToPunch()
     {
         if (player.IsDown) return false;
         Vector3 target = player.transform.position;
@@ -283,7 +342,7 @@ public class BossBrain : MonoBehaviour
         health.Ready = true;
         EndAction();
         nextThrow = Mathf.Max(nextThrow, Time.time + 1f);
-        yield return Defend();
+        yield return game.State == GameState.Fighting ? Fight() : Defend();
     }
 
     // Ele cai de costas: procura, a partir de onde está virado, o primeiro lado em que o corpo cabe no chão
@@ -314,8 +373,7 @@ public class BossBrain : MonoBehaviour
     {
         Interrupt();
         health.Ready = false;
-        body.enabled = false;
-        Play(Fall);
+        StartCoroutine(FallDown());
     }
 
     // Para o que estiver fazendo. O que estava na mão se quebra ali mesmo.
@@ -380,7 +438,8 @@ public class BossBrain : MonoBehaviour
         Vector3 toPlayer = player.transform.position - transform.position;
         toPlayer.y = 0f;
         Vector3 heading = agent.enabled && agent.desiredVelocity.magnitude > 0.1f ? agent.desiredVelocity : transform.forward;
-        return toPlayer.magnitude < 1.1f && Vector3.Dot(toPlayer.normalized, heading.normalized) > 0.5f;
+        return toPlayer.magnitude < 1.1f && Vector3.Dot(toPlayer.normalized, heading.normalized) > 0.5f
+               && Sees(1);   // atrás de uma parede não atrapalha
     }
 
     static float Flat(Vector3 way) => new Vector2(way.x, way.z).magnitude;
