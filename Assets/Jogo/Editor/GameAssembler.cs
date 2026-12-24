@@ -165,6 +165,7 @@ public static class GameAssembler
             BuildShields(vitals);
             BuildMap(hud.transform, player, furniture, vitals, boss);
             BuildDefenseHud(hud, game, player, health, boss);
+            BuildGunHud(hud, player.GetComponent<PlayerGun>());
             BuildVictoryScreen(hud, game, player);
 
             EditorSceneManager.SaveScene(scene, scenePath);
@@ -179,7 +180,7 @@ public static class GameAssembler
 
         EditorUtility.DisplayDialog("Pronto!",
             "A empresa está montada. Aperte o botão Play, no topo do Unity, e clique na janela do jogo.\n\n" +
-            "WASD anda, o mouse olha, segurar o botão esquerdo bate, o direito pega e arremessa, e R recomeça.", "Bora");
+            "WASD anda, o mouse olha, segurar o botão esquerdo bate, o direito pega e arremessa, e segurar R recomeça.", "Bora");
     }
 
     static bool CanBuild()
@@ -442,6 +443,10 @@ public static class GameAssembler
         floor = BakeFloor(BuildWalls(rooms));
         BuildTool("Extintor", rooms, new Vector3(1.55f, 1.35f, 4.4f), 180f, Tool.Extinguisher);
         BuildTool("Marreta", rooms, new Vector3(-4f, 1.25f, -14.42f), 0f, Tool.Sledgehammer);
+        BuildGun(rooms, new Vector3(6.3f, 1.55f, -2f), 90f);
+        BuildBullets(rooms, new Vector3(-2.75f, 0f, -12.75f), -70f);    // almoxarifado
+        BuildBullets(rooms, new Vector3(-13.5f, 0f, 3.9f), 140f);       // servidor
+        BuildBullets(rooms, new Vector3(7.65f, 0f, -14.1f), 30f);       // copa
         return BuildStoreroomDoor(rooms);
     }
 
@@ -548,6 +553,27 @@ public static class GameAssembler
         Pickup pickup = copy.AddComponent<Pickup>();
         Set(pickup, "tool", tool);
         Set(pickup, "sound", Sound("pegar"));
+    }
+
+    // O revólver do chefe, exposto numa placa. A placa fica; o revólver sai da parede.
+    static void BuildGun(Transform parent, Vector3 position, float angle)
+    {
+        SpawnModel("Placa_revolver", parent, position, angle);
+
+        GameObject gun = new GameObject("Revolver");
+        Put(gun.transform, parent, position, Quaternion.Euler(0f, angle, 0f));
+        SpawnModel("Revolver", gun.transform, new Vector3(0.095f, 0.03f, 0.07f), -90f);
+        AddTrigger(gun, new Vector3(0f, -0.5f, 0.6f), new Vector3(1.2f, 2f, 1.5f));
+        GunPickup pickup = gun.AddComponent<GunPickup>();
+        Set(pickup, "isGun", true);
+        Set(pickup, "sound", Sound("pegar"));
+    }
+
+    static void BuildBullets(Transform parent, Vector3 position, float angle)
+    {
+        GameObject box = SpawnModel("Caixa_balas", parent, position, angle);
+        AddTrigger(box, new Vector3(0f, 0.9f, 0f), new Vector3(1f, 1.8f, 1f));
+        Set(box.AddComponent<GunPickup>(), "sound", Sound("pegar"));
     }
 
     static void AddTrigger(GameObject target, Vector3 center, Vector3 size)
@@ -1005,6 +1031,16 @@ public static class GameAssembler
         Set(handsView, "extinguisher", extinguisher);
         Set(handsView, "sledgehammer", sledgehammer);
 
+        PlayerGun gun = player.AddComponent<PlayerGun>();
+        Set(gun, "cam", eyes.transform);
+        Set(gun, "attack", attack);
+        Set(gun, "shake", shake);
+        Set(gun, "shotSound", Sound("tiro"));
+        Set(gun, "emptySound", Sound("tiro_seco"));
+        Set(gun, "reloadSound", Sound("recarrega"));
+        Set(gun, "drawSound", Sound("sacar"));
+        BuildGunView(hands, gun, attack);
+
         PlayerGrab grab = player.AddComponent<PlayerGrab>();
         Set(grab, "cam", eyes.transform);
         Set(grab, "attack", attack);
@@ -1027,6 +1063,30 @@ public static class GameAssembler
         Set(health, "hurtSounds", Sounds("jogador_apanha"));
         Set(health, "fallSound", Sound("jogador_cai"));
         return health;
+    }
+
+    static void BuildGunView(Transform hands, PlayerGun gun, PlayerAttack attack)
+    {
+        Transform model = Hand("Revolver_na_mao", hands, new Vector3(0.15f, -0.17f, 0.42f), new Vector3(0f, 3.4f, 0f));
+        Transform flash = Hand("Clarao", model, new Vector3(0f, 0.074f, 0.243f), Vector3.zero);
+        Light light = new GameObject("Luz do tiro").AddComponent<Light>();
+        Put(light.transform, flash, new Vector3(0f, 0f, 0.1f), Quaternion.identity);
+        light.type = LightType.Point;
+        light.color = Hex("FFC46B");
+        light.intensity = 3f;
+        light.range = 7f;
+        light.shadows = LightShadows.None;
+
+        GameObject hole = SpawnModel("Furo");
+        hole.transform.SetParent(hands, false);
+        hole.SetActive(false);
+
+        GunView view = hands.gameObject.AddComponent<GunView>();
+        Set(view, "gun", gun);
+        Set(view, "attack", attack);
+        Set(view, "model", model);
+        Set(view, "flash", flash.gameObject);
+        Set(view, "hole", hole);
     }
 
     static Transform Hand(string model, Transform parent, Vector3 position, Vector3 angles)
@@ -1227,9 +1287,9 @@ public static class GameAssembler
         Text promptText = Label(prompt, "Texto da mira", "", 28, cream, TextAnchor.MiddleCenter, new Rect(0f, 0f, 400f, 58f));
         prompt.gameObject.SetActive(false);
 
-        RectTransform hint = Panel(screen.transform, "Dica", bottom, new Vector2(0f, 60f), new Vector2(1500f, 84f));
-        Label(hint, "Texto", "WASD anda   •   Botão esquerdo bate (pode segurar)   •   Botão direito pega e arremessa   •   R recomeça", 32, cream,
-              TextAnchor.MiddleCenter, new Rect(0f, 0f, 1500f, 84f));
+        RectTransform hint = Panel(screen.transform, "Dica", bottom, new Vector2(0f, 60f), new Vector2(1640f, 84f));
+        Label(hint, "Texto", "WASD anda   •   Botão esquerdo bate (pode segurar)   •   Botão direito pega e arremessa   •   Segure R para recomeçar", 32, cream,
+              TextAnchor.MiddleCenter, new Rect(0f, 0f, 1640f, 84f));
 
         RectTransform message = Panel(screen.transform, "Aviso", bottom, new Vector2(0f, 168f), new Vector2(1160f, 88f));
         Text messageText = Label(message, "Texto do aviso", "", 38, gold, TextAnchor.MiddleCenter, new Rect(0f, 0f, 1160f, 88f));
@@ -1326,6 +1386,25 @@ public static class GameAssembler
         Set(defense, "markOff", empty);
         Set(defense, "markOn", Hex("E4772E"));
         foreach (Component part in new Component[] { life, duel, darkness, hurt }) SetLayer(part.gameObject, 5);
+    }
+
+    // Balas no canto, que só aparecem depois que o jogador pega o revólver
+    static void BuildGunHud(GameHud hud, PlayerGun gun)
+    {
+        RectTransform panel = Panel(hud.transform, "Revolver", new Vector2(1f, 0f), new Vector2(-36f, 36f), new Vector2(330f, 104f));
+        Text bullets = Label(panel, "Balas", "6 / 0", 46, Hex("FFF6E0"), TextAnchor.MiddleCenter, new Rect(0f, 42f, 330f, 58f));
+        Text keys = Label(panel, "Teclas", "", 24, Hex("F0BE3C"), TextAnchor.MiddleCenter, new Rect(0f, 8f, 330f, 36f));
+        panel.gameObject.SetActive(false);
+
+        GunHud view = hud.gameObject.AddComponent<GunHud>();
+        Set(view, "gun", gun);
+        Set(view, "hud", hud);
+        Set(view, "panel", panel.gameObject);
+        Set(view, "bulletsText", bullets);
+        Set(view, "keysText", keys);
+        Set(view, "normal", Hex("FFF6E0"));
+        Set(view, "low", Hex("E0452F"));
+        SetLayer(panel.gameObject, 5);
     }
 
     // Um pedido de aumento em papel, que leva o carimbo quando o chefe cai

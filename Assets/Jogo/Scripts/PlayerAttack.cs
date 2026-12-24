@@ -23,8 +23,12 @@ public class PlayerAttack : MonoBehaviour
     public event Action<Tool> Blocked;   // bateu em algo que pede uma ferramenta melhor
     public event Action HitShield;       // bateu no ponto vital com a blindagem fechada
     public event Action ThrowPressed;    // clicou com um objeto nas mãos
+    public event Action TriggerPulled;   // clicou com o revólver na mão
     public bool Frozen { get; set; }     // desmaiado: não bate
     public bool HandsFull { get; set; }  // carregando um objeto: não bate, arremessa
+    public bool GunOut { get; set; }     // com o revólver na mão: não bate, atira
+
+    public bool ButtonHeld => attack.IsPressed();
 
     InputAction attack;
     float nextHit;
@@ -62,6 +66,11 @@ public class PlayerAttack : MonoBehaviour
             if (attack.WasPressedThisFrame()) ThrowPressed?.Invoke();
             return;
         }
+        if (GunOut)
+        {
+            if (Time.time >= nextHit && attack.WasPressedThisFrame()) TriggerPulled?.Invoke();
+            return;
+        }
 
         // Segurar o botão continua batendo
         if (Time.time < nextHit || !attack.IsPressed()) return;
@@ -79,7 +88,7 @@ public class PlayerAttack : MonoBehaviour
     // Fica um tempo sem bater
     public void Wait(float seconds) => nextHit = Mathf.Max(nextHit, Time.time + seconds);
 
-    // O que acontece com o que foi acertado, por um golpe ou por um objeto arremessado
+    // O que acontece com o que foi acertado, por um golpe, um tiro ou um objeto arremessado
     public void Strike(RaycastHit hit, Tool tool, int damage, Vector3 direction)
     {
         bool worked = false;

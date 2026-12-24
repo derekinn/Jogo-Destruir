@@ -6,7 +6,7 @@ public class BossHealth : MonoBehaviour
     [SerializeField] GameManager game;
     [SerializeField] int hitsToStun = 3;
     [SerializeField] float stunSeconds = 4f;
-    [SerializeField] int maxHealth = 60;
+    [SerializeField] int maxHealth = 100;
 
     public bool Ready { get; set; }              // em pé e fora do elevador: dá para acertar
     public bool IsStunned => stunned && game.State == GameState.Defending;   // caído, com a blindagem aberta

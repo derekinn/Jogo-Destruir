@@ -5,6 +5,8 @@ static partial class Teste{
  static Breakable Acha(string n)=>Todos<Breakable>().FirstOrDefault(x=>x.name==n);
  static float Plano(Vector3 v)=>MathF.Sqrt(v.x*v.x+v.z*v.z);
  // ---------- o jogador de mentira
+ // os robos da marreta guardam o revolver se pegarem sem querer
+ static void Guarda(){if(Arma().IsOut)InputAction.novos.Add("Trocar");}
  class Robo{
   public PlayerController pc=Um<PlayerController>();public PlayerHealth vida=Um<PlayerHealth>();public PlayerAttack at=Um<PlayerAttack>();public BossBrain bb=Um<BossBrain>();public BossHealth bh=Um<BossHealth>();public GameManager g=Um<GameManager>();public Animator an;
   List<Vector3> cam;Vector3 ate;float quando=-9;public Action cada;
@@ -17,7 +19,7 @@ static partial class Teste{
      float falta=4*Time.deltaTime;while(cam!=null&&cam.Count>0&&falta>0){var v=cam[0]-p;v.y=0;if(v.magnitude<=falta){p=new Vector3(cam[0].x,p.y,cam[0].z);falta-=v.magnitude;cam.RemoveAt(0);}else{p+=v.normalized*falta;falta=0;}}}
     if(bb.GetComponent<CapsuleCollider>().enabled){var v=p-Ele;v.y=0;if(v.magnitude<.76f)p=Ele+(v.magnitude<.01f?Vector3.right:v.normalized)*.76f;}
     pc.transform.position=p;var d=olhar-(p+Vector3.up*1.65f);float yaw=MathF.Atan2(d.x,d.z)*57.29578f,pit=-MathF.Asin(d.normalized.y)*57.29578f;pc.transform.rotation=Quaternion.RotateTowards(pc.transform.rotation,Quaternion.Euler(0,yaw,0),400*Time.deltaTime);Poe(pc,"pitch",Mathf.MoveTowards(Campo<float>(pc,"pitch"),pit,400*Time.deltaTime));}
-   InputAction.valor["Bater"]=bate;Harness.Quadro();cada?.Invoke();}
+   InputAction.valor["Bater"]=bate;if(bate)Guarda();Harness.Quadro();cada?.Invoke();}
   public void Espera(float s,bool bate=false){for(int i=0;i<s*60;i++)Passo(null,Ele+Vector3.up*1.2f,bate);}
  }
  // luta ate o ultimo ponto cair. esperto: recua do soco e sai da frente do que voa; senao, fica parado batendo

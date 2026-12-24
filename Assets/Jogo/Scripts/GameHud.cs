@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-// Prejuízo, pontos vitais, avisos e falas do chefe. O R recomeça.
+// Prejuízo, pontos vitais, avisos e falas do chefe. Segurar o R recomeça; depois da vitória, basta apertar.
 public class GameHud : MonoBehaviour
 {
     [SerializeField] GameManager game;
@@ -24,8 +24,10 @@ public class GameHud : MonoBehaviour
     [SerializeField] GameObject speech;
     [SerializeField] Text speakerText, speechText;
 
+    const float RestartHold = 1.5f;   // segundos segurando o R, que também recarrega o revólver
     static readonly CultureInfo Brazil = new CultureInfo("pt-BR");
     InputAction restart;
+    float restartHeld;
     float pop;           // pulinho do número
     float messageEnds;
     string words;        // fala inteira; na tela, as letras vão aparecendo
@@ -66,7 +68,10 @@ public class GameHud : MonoBehaviour
 
     void Update()
     {
-        if (restart.WasPressedThisFrame())
+        float before = restartHeld;
+        restartHeld = restart.IsPressed() ? restartHeld + Time.deltaTime : 0f;
+        if (before < 0.4f && restartHeld >= 0.4f && game.State != GameState.Won) Say("Continue segurando R para recomeçar", 1.2f);
+        if (restartHeld >= RestartHold || game.State == GameState.Won && restart.WasPressedThisFrame())
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
 
         if (messageBox.activeSelf && Time.time >= messageEnds) messageBox.SetActive(false);

@@ -21,6 +21,7 @@ public class HandsView : MonoBehaviour
     bool useLeft;
     float walk;
 
+    bool gunOut;              // o revólver tem a mão dele: aqui some tudo
     bool carrying;            // com um objeto nas mãos
     Vector3 grip;             // onde a mão direita segura; a esquerda é o espelho
     float grab;               // 0 = mãos no lugar, 1 = segurando
@@ -50,10 +51,11 @@ public class HandsView : MonoBehaviour
     void Show(Tool tool)
     {
         bool busy = carrying || push < 1f;   // a ferramenta some enquanto as mãos estão ocupadas
-        rightHand.gameObject.SetActive(busy || tool == Tool.Hands);
-        leftHand.gameObject.SetActive(busy || tool == Tool.Hands);
-        extinguisher.gameObject.SetActive(!busy && tool == Tool.Extinguisher);
-        sledgehammer.gameObject.SetActive(!busy && tool == Tool.Sledgehammer);
+        bool showTool = !busy && !attack.GunOut;
+        rightHand.gameObject.SetActive(busy || showTool && tool == Tool.Hands);
+        leftHand.gameObject.SetActive(busy || showTool && tool == Tool.Hands);
+        extinguisher.gameObject.SetActive(showTool && tool == Tool.Extinguisher);
+        sledgehammer.gameObject.SetActive(showTool && tool == Tool.Sledgehammer);
         swing = 1f;
     }
 
@@ -82,6 +84,11 @@ public class HandsView : MonoBehaviour
 
     void Update()
     {
+        if (gunOut != attack.GunOut)
+        {
+            gunOut = attack.GunOut;
+            Show(attack.Current);
+        }
         swing = Mathf.MoveTowards(swing, 1f, Time.deltaTime / duration);
         float hit = Mathf.Sin(Mathf.Sqrt(swing) * Mathf.PI);   // vai rápido e volta devagar
 

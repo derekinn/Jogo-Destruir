@@ -35,10 +35,11 @@ Se o menu **Jogo** não aparecer, abra **Window > General > Console** e veja a p
 | Mouse | Olha |
 | Botão esquerdo | Bate; pode segurar |
 | Botão direito | Pega o objeto leve que está na mira; depois, qualquer botão arremessa |
-| R | Recomeça |
+| Q | Puxa e guarda o revólver, depois que você acha |
+| R | Recarrega o revólver. Segurar por um segundo e meio recomeça a partida |
 | Esc | Solta o mouse; clique no jogo para prender de novo |
 
-Ferramentas e chave são pegas ao chegar perto.
+Ferramentas, chave, revólver e balas são pegos ao chegar perto.
 
 ## Mapa
 
@@ -62,7 +63,7 @@ Para mudar, selecione **Tela > Mapa** na cena e, no componente **Minimap**:
 1. A porta do administrativo quebra na mão. Lá dentro, o extintor está na parede.
 2. O extintor quebra a porta de vidro do servidor. Uma cadeira arremessada também.
 3. A terceira mesa ou escrivaninha quebrada solta a chave do almoxarifado.
-4. No almoxarifado está a marreta, que quebra a grade do gerador e a porta de aço do cofre.
+4. No almoxarifado está a marreta, que quebra a grade do gerador e a porta de aço do cofre. Na parede da sala do cofre está o revólver do chefe.
 5. Quando cai o primeiro ponto vital, a luz falha e volta mais fraca, a sirene toca e o chefe ameaça pelo alto-falante.
 6. Quando cai o segundo, a luz falha de novo. O chefe sai do elevador pedindo calma, vai até a sala do último, arromba a porta se ela ainda estiver inteira e fica de guarda. A ordem não importa: ele vai sempre para o que sobrou.
 7. O último ponto vital fica dentro de uma blindagem de vidro. Bater nela não adianta: ela só abre enquanto o chefe está caído.
@@ -80,9 +81,21 @@ A mira fica dourada quando dá para pegar alguma coisa.
 
 Para mudar a força, a velocidade ou o alcance, selecione **Jogador** na cena e veja o componente **Player Grab**.
 
+## Revólver
+
+É o revólver dourado do chefe, exposto numa placa na sala do cofre. Vem com 6 balas, e há três caixas com mais 6 cada: no almoxarifado, na sala do servidor e na copa. Não tem mais balas que isso: são 24 tiros por partida.
+
+- **Força:** 5, de qualquer distância. Quebra o mesmo que o extintor, com vidro e servidor; a grade, a porta de aço, o gerador e o cofre continuam pedindo a marreta.
+- **No chefe:** conta como um golpe na defesa e tira 5 de vida na luta final.
+- **Recarregar:** leva 1,6 segundo. Com o tambor vazio, recarrega sozinho.
+- **Sem balas:** o jogador guarda o revólver e volta para a ferramenta.
+- **No meio dos golpes:** quem pega o revólver com o botão apertado continua com a ferramenta na mão. É só apertar Q.
+
+Para mudar a força, o tempo entre tiros ou a recarga, selecione **Jogador** na cena e veja o componente **Player Gun**. As caixas de balas ficam em **Salas** e podem ser arrastadas.
+
 ## A defesa
 
-- **Derrubar o chefe:** três golpes, com qualquer ferramenta ou objeto arremessado. Ele fica 4 segundos no chão, com a blindagem aberta, e depois levanta. São uns três tombos até o último ponto cair.
+- **Derrubar o chefe:** três golpes, com qualquer ferramenta, objeto arremessado ou tiro. Ele fica 4 segundos no chão, com a blindagem aberta, e depois levanta. São uns três tombos até o último ponto cair.
 - **Soco:** tira 25 de vida. Dá para escapar recuando quando ele arma o braço.
 - **Arremesso:** tira 15. Ele pega cadeiras, computadores, plantas e outras coisas que você deixou inteiras. Saia da frente ou fique atrás de uma parede.
 - **Quanto mais você quebrou antes, menos ele arremessa:** com mais de 60% da empresa inteira, um arremesso a cada 2 segundos; entre 30% e 60%, a cada 3; abaixo disso, a cada 5. O que ele arremessa também conta no prejuízo.
@@ -90,7 +103,7 @@ Para mudar a força, a velocidade ou o alcance, selecione **Jogador** na cena e 
 
 ## A luta final
 
-- **Vida do chefe:** 60 pontos. Cada golpe de marreta tira 4, então são 15 golpes.
+- **Vida do chefe:** 100 pontos. Um golpe de marreta tira 4, um tiro tira 5 e um objeto arremessado tira 6.
 - **Ele não para:** vai atrás de você em qualquer sala. Você anda mais rápido que ele.
 - **Soco e arremesso:** iguais aos da defesa, mas a menos de 4 metros ele não arremessa: vem direto dar soco. Quem fica parado trocando golpes perde: recue quando ele armar o braço e volte a bater.
 - **Se você desmaiar:** acorda na recepção com a vida cheia, e o chefe também recupera a dele. O que quebrou continua quebrado.
