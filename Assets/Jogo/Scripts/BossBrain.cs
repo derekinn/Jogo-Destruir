@@ -17,7 +17,10 @@ public class BossBrain : MonoBehaviour
     const float PunchHit = 11f / 30f, PunchEnd = 24f / 30f;                             // o punho chega; volta à guarda
     const float ThrowGrab = 9f / 30f, ThrowRelease = 21f / 30f, ThrowEnd = 36f / 30f;   // agacha e pega; solta; termina
     const float GetUpEnd = 40f / 30f;
-    const float KnockedSeconds = 2.2f;   // derrubado pela investida na luta, até começar a levantar
+    const float KnockedSeconds = 2.2f;   // derrubado na luta, até começar a levantar
+
+    const float CloseEnough = 2f;        // de tão perto ele percebe o jogador mesmo na fumaça
+    const float DarkSight = 5f;          // até onde ele enxerga alguém numa sala apagada
 
     [SerializeField] GameManager game;
     [SerializeField] Elevator elevator;
@@ -25,6 +28,7 @@ public class BossBrain : MonoBehaviour
     [SerializeField] BossHealth health;
     [SerializeField] PlayerHealth player;
     [SerializeField] GuardPost[] posts = new GuardPost[0];   // um para cada ponto vital
+    [SerializeField] OfficeAlarm lights;
 
     [Header("Corpo")]
     [SerializeField] Animator animator;
@@ -60,6 +64,7 @@ public class BossBrain : MonoBehaviour
     GuardPost post;   // o do último ponto vital
     ThrownItem held;
     Vector3 aim;      // onde o jogador estava quando ele olhou pela última vez
+    Vector3 lastSeen; // na fumaça, ele vai até onde viu o jogador por último
     Vector3? destination;
     float nextPunch, nextThrow;
 
@@ -199,9 +204,11 @@ public class BossBrain : MonoBehaviour
     IEnumerator Fight()
     {
         agent.speed = chaseSpeed;
+        lastSeen = player.transform.position;
         while (true)
         {
-            Vector3 target = player.transform.position;
+            if (!LostInSmoke()) lastSeen = player.transform.position;
+            Vector3 target = lastSeen;
             float distance = Flat(target - transform.position);
             if (player.IsDown) Stop();
             else if (distance < punchReach - 0.15f && Sees(1))
@@ -235,11 +242,16 @@ public class BossBrain : MonoBehaviour
         if (Flat(target - transform.position) < 2f && Sees(GameLayers.HittableMask)) return true;
 
         // Dentro da sala não adianta se esconder atrás do ponto vital: só parede atrapalha
-        return post.Door == null && Flat(target - post.transform.position) < guardRadius && Sees(1);
+        return post.Door == null && !LostInSmoke() && Flat(target - post.transform.position) < guardRadius && Sees(1);
     }
 
     bool CanThrow() => !player.IsDown && Flat(player.transform.position - transform.position) is > 2f and < 12f
-                       && Sees(GameLayers.HittableMask);
+                       && Sees(GameLayers.HittableMask) && !LostInSmoke() && !LostInTheDark();
+
+    bool LostInSmoke() => Flat(player.transform.position - transform.position) > CloseEnough
+                          && SmokeCloud.Hides(transform.position + Vector3.up * 1.7f, player.Chest);
+
+    bool LostInTheDark() => Flat(player.transform.position - transform.position) > DarkSight && lights.DarknessAt(player.transform.position) > 0.6f;
 
     // Nada no caminho entre a cabeça dele e o jogador
     bool Sees(int layers) =>
@@ -286,7 +298,7 @@ public class BossBrain : MonoBehaviour
         Play(Throw);
         yield return FacePlayer(ThrowGrab);
         Breakable item = FindThrowable();
-        if (item != null) held = ThrownItem.Take(item);
+        if (item != null) held = ThrownItem.TakeForBoss(item);
         yield return FacePlayer(ThrowRelease - ThrowGrab);
 
         if (held != null)

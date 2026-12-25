@@ -38,8 +38,7 @@ def piso(x0,x1,y0,y1,m,grade=None,passo=1.0,teto='claro'):
         n=int((x1-x0)/passo)
         for i in range(1,n+1): S((.012,y1-y0,.004),(x0+i*passo,(y0+y1)/2,.001),grade)
         for j in range(1,int((y1-y0)/passo)+1): S((x1-x0,.012,.004),((x0+x1)/2,y0+j*passo,.001),grade)
-def lamp(x,y,gira=False):
-    a,b=(.35,1.3) if gira else (1.3,.35); S((a,b,.05),(x,y,2.985),'rodape',.012); S((a-.1,b-.08,.01),(x,y,2.955),LAMP())
+def lamp(x,y,gira=False): pass   # as luminarias do teto sao objetos soltos (Luminaria.fbx): caem com um tiro. Os lugares estao no GameAssembler
 def janela(ex,a,b,f,fora,z0=.95,z1=2.45,persiana=True,m='rodape'):
     """f = face interna da parede; fora=+1 se o lado de fora fica no sentido positivo"""
     y=f+fora*.1; zc=(z0+z1)/2

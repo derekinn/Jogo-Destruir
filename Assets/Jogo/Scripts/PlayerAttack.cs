@@ -2,6 +2,9 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+// Um golpe comum, a investida, que derruba, ou um tiro na cabeça
+public enum Blow { Normal, Ram, Head }
+
 public class PlayerAttack : MonoBehaviour
 {
     [SerializeField] Transform cam;
@@ -92,27 +95,29 @@ public class PlayerAttack : MonoBehaviour
     // Arremessa o que estiver nas mãos
     public void ThrowHeld() => ThrowPressed?.Invoke();
 
-    // O que acontece com o que foi acertado, por um golpe, um tiro ou um objeto arremessado
-    public void Strike(RaycastHit hit, Tool tool, int damage, Vector3 direction) =>
-        Strike(hit.collider, hit.point, tool, damage, direction, false);
+    // O que acontece com o que foi acertado, por um golpe, um tiro ou um objeto arremessado.
+    // Devolve false quando não fez efeito.
+    public bool Strike(RaycastHit hit, Tool tool, int damage, Vector3 direction) =>
+        Strike(hit.collider, hit.point, tool, damage, direction, Blow.Normal);
 
-    // A investida espalha mais os cacos e derruba o chefe
-    public void Strike(Collider part, Vector3 point, Tool tool, int damage, Vector3 direction, bool ram)
+    public bool Strike(Collider part, Vector3 point, Tool tool, int damage, Vector3 direction, Blow blow)
     {
         bool worked = false;
 
         Breakable target = part.GetComponentInParent<Breakable>();
         if (target != null)
         {
-            worked = target.TakeHit(tool, damage, point, direction, ram ? 3f : 1f);
+            worked = target.TakeHit(tool, damage, point, direction, blow == Blow.Ram ? 3f : 1f);
             if (target.Locked) HitShield?.Invoke();
             else if (!worked && target.MinTool > tool) Blocked?.Invoke(target.MinTool);
         }
 
         BossHealth boss = part.GetComponentInParent<BossHealth>();
-        if (boss != null) worked = ram ? boss.TakeRam(damage) : boss.TakeHit(damage);
+        if (boss != null)
+            worked = blow == Blow.Ram ? boss.TakeRam(damage) : blow == Blow.Head ? boss.TakeHeadshot(damage) : boss.TakeHit(damage);
 
         if (shake != null) shake.Shake(worked ? 0.035f : 0.015f);
         if (!worked && noEffectSound != null) AudioSource.PlayClipAtPoint(noEffectSound, point, 0.6f);
+        return worked;
     }
 }

@@ -29,9 +29,7 @@ S((5.5,.2,3),(-3.25-.2,-4.6,1.5),mp); S((5.5,.2,3),(3.45,-4.6,1.5),mp); S((1.6,.
 for l,s in(((0,4.48,.06),(12,.03,.12)),((-5.985,0,.06),(.03,9,.12)),((5.985,0,.06),(.03,9,.12))): S(s,l,mr,.008)
 # faixa colorida na altura do meio
 S((.012,9,.09),(-5.992,0,1.1),mat('azul')); S((.012,9,.09),(5.992,0,1.1),mat('azul'))
-# luminarias
-for x in(-3,3):
-    for y in(-1.6,2.0): S((1.3,.35,.05),(x,y,2.985),mr,.012); S((1.2,.27,.01),(x,y,2.955),mat('FFF1D6',5))
+# as luminarias do teto sao objetos soltos (Luminaria.fbx)
 # quadro de avisos na parede direita
 S((.03,1.7,1.0),(5.98,1.6,1.7),mat('madeira'),.01); S((.012,1.6,.9),(5.962,1.6,1.7),mat('C9A06B'))
 for k,(y,z,c) in enumerate(((1.1,1.9,'papel'),(1.45,1.62,'amarelo'),(1.75,1.92,'papel'),(2.1,1.58,'vermelho'),(2.12,1.95,'papel'),(1.12,1.5,'verde'))): S((.006,.2,.26 if c=='papel' else .2),(5.95,y,z),mat(c),rot=(.08*(-1)**k,0,0))

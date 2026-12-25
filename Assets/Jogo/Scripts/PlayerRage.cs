@@ -129,13 +129,13 @@ public class PlayerRage : MonoBehaviour
         {
             if (part.GetComponentInParent<BossHealth>() != null)
             {
-                attack.Strike(part, chest, Strength, damage, forward, true);
+                attack.Strike(part, chest, Strength, damage, forward, Blow.Ram);
                 return false;
             }
 
             Breakable item = part.GetComponentInParent<Breakable>();
             if (item == null || item.IsBroken || !struck.Add(item)) continue;
-            attack.Strike(part, chest, Strength, damage, forward, true);
+            attack.Strike(part, chest, Strength, damage, forward, Blow.Ram);
             view.Shake(0.06f);
             if (!item.IsBroken) return false;
         }

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // A pistola na mão: sobe ao puxar, o ferrolho recua a cada tiro e trava atrás quando acaba o pente,
-// e na recarga o pente vazio cai e a outra mão traz um cheio. Também faz o clarão, as cápsulas e os furos na parede.
+// e na recarga o pente vazio cai e a outra mão traz um cheio. Mirando, vem para o meio da tela, com a alça e a massa alinhadas. Também faz o clarão, as cápsulas e os furos na parede.
 public class GunView : MonoBehaviour
 {
     const int MaxHoles = 30;
@@ -12,6 +12,10 @@ public class GunView : MonoBehaviour
 
     // Os momentos da recarga, de 0 a 1. O som da recarga segue os mesmos.
     const float DropAt = 0.12f, BringAt = 0.3f, SeatAt = 0.6f, PullAt = 0.68f, CloseAt = 0.8f;
+
+    // Mirando: o alto da alça e o da massa caem bem no meio da tela, onde a bala bate
+    static readonly Vector3 AimPlace = new Vector3(0f, -0.1107f, 0.4f);
+    static readonly Quaternion AimTurn = Quaternion.Euler(0.45f, 0f, 0f);
 
     static readonly Vector3 MagazineWay = new Vector3(0f, -0.34f, -0.085f);   // por onde o pente sai do cabo
     static readonly Vector3 Window = new Vector3(0.016f, 0.097f, 0.058f);     // por onde sai a cápsula
@@ -27,6 +31,7 @@ public class GunView : MonoBehaviour
     Pose home;
     Quaternion late;     // para onde a arma ainda aponta quando a câmera vira
     float raised;        // 0 guardada, 1 na mão
+    float aimed;         // 0 ao lado, 1 na frente do olho
     float kick;          // 1 na hora do tiro, some aos poucos
     float recoiling;     // 1 com o ferrolho atrás, some depressa
     float flashEnds;
@@ -57,6 +62,7 @@ public class GunView : MonoBehaviour
         raised = Mathf.MoveTowards(raised, gun.IsOut && !attack.HandsFull && !attack.Charging ? 1f : 0f, Time.deltaTime / 0.18f);
         kick = Mathf.MoveTowards(kick, 0f, Time.deltaTime / 0.36f);
         recoiling = Mathf.MoveTowards(recoiling, 0f, Time.deltaTime / 0.12f);
+        aimed = Mathf.MoveTowards(aimed, gun.Aiming ? 1f : 0f, Time.deltaTime / 0.16f);
         if (flash.activeSelf && Time.time >= flashEnds) flash.SetActive(false);
 
         late = Quaternion.Slerp(late, transform.rotation, Mathf.Min(1f, Lag * Time.deltaTime));
@@ -73,10 +79,13 @@ public class GunView : MonoBehaviour
         float knock = Pulse(reload, SeatAt, 0.09f) - Pulse(reload, CloseAt, 0.08f);   // o pente entra, o ferrolho fecha
         float recoil = kick * kick;
         float low = (1f - raised) * (1f - raised);
-        model.localPosition = home.position + new Vector3(0f, -0.45f, -0.05f) * low
+        float aim = Mathf.SmoothStep(0f, 1f, aimed);
+        Quaternion sway = Quaternion.Slerp(Quaternion.Inverse(transform.rotation) * late, Quaternion.identity, 0.85f * aim);
+        Vector3 place = Vector3.Lerp(home.position, AimPlace - transform.localPosition, aim);   // o balanço do passo não tira a alça do olho
+        model.localPosition = place + new Vector3(0f, -0.45f, -0.05f) * low
                             + new Vector3(0f, 0.035f, -0.1f) * recoil + new Vector3(-0.02f, 0.115f + 0.012f * knock, 0.07f) * turn;
-        model.localRotation = Quaternion.Inverse(transform.rotation) * late * home.rotation
-                            * Quaternion.Euler(45f * low - 26f * recoil - 12f * turn - 3f * knock, -16f * turn, -30f * turn - 4f * recoil);
+        model.localRotation = sway * Quaternion.Slerp(home.rotation, AimTurn, aim)
+                            * Quaternion.Euler(45f * low - Mathf.Lerp(26f, 12f, aim) * recoil - 12f * turn - 3f * knock, -16f * turn, -30f * turn - 4f * recoil);
     }
 
     // Atrás a cada tiro, travado atrás com o pente vazio; na recarga, solta e fecha com o pente novo

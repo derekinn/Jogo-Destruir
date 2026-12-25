@@ -3,12 +3,12 @@ import os; AQUI=os.path.dirname(os.path.abspath(__file__))
 import bpy,glob,json,os,sys
 # malhas.py [nome,nome]: so esses, mantendo o resto do modelos.json
 ARQ=AQUI+'/../fake/modelos.json'; so=sys.argv[1].split(',') if len(sys.argv)>1 else None; out=json.load(open(ARQ)) if so else {}
-def maos():   # onde as maos do chefe estao em cada quadro de cada animacao, para o Unity de mentira
+def maos():   # onde as maos, a cabeca e o pescoco do chefe estao em cada quadro de cada animacao, para o Unity de mentira
     sc=bpy.context.scene; arm=next(o for o in bpy.data.objects if o.type=='ARMATURE'); R={}
     for ac in bpy.data.actions:
         arm.animation_data.action=ac; arm.animation_data.action_slot=ac.slots[0]; q0,q1=(round(q) for q in ac.frame_range); R[ac.name.split('|')[-1]]=L=[]
         for q in range(q0,q1+1):
-            sc.frame_set(q); w=[arm.matrix_world@arm.pose.bones[n].head for n in('Mao_E','Mao_D')]; L.append([round(v,4) for p in w for v in(-p.x,p.z,-p.y)])
+            sc.frame_set(q); w=[arm.matrix_world@arm.pose.bones[n].head for n in('Mao_E','Mao_D','Cabeca','Pescoco')]; L.append([round(v,4) for p in w for v in(-p.x,p.z,-p.y)])
     return R
 for a in sorted(glob.glob(AQUI+'/../../Assets/Jogo/Modelos/*.fbx')):
     if so and os.path.basename(a)[:-4] not in so: continue

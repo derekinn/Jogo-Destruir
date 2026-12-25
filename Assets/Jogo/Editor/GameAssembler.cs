@@ -81,6 +81,10 @@ public static class GameAssembler
         new Item("Grade",             8,       1200, "quebra_metal", Tool.Sledgehammer),
         new Item("Porta_aco",        12,       9000, "quebra_metal", Tool.Sledgehammer),
 
+        // Reagem a tiro
+        new Item("Luminaria",         1,        180, "quebra_vidro", Tool.Extinguisher) { OnFloor = false },
+        new Item("Extintor_parede",   1,        350, "quebra_metal", Tool.Extinguisher) { OnFloor = false },
+
         // Pontos vitais
         new Item("Servidor",         40,     250000, "quebra_metal", Tool.Extinguisher),
         new Item("Gerador",          40,     120000, "quebra_metal", Tool.Sledgehammer),
@@ -100,7 +104,7 @@ public static class GameAssembler
         { "latao", "D9A441" }, { "ouro", "F0BE3C" }, { "dinheiro", "6FA868" },
         { "prata", "AEB6C0" }, { "prata_claro", "D5DBE2" }, { "prata_fio", "F7FAFC" }, { "prata_escuro", "727B87" },
         { "corpo", "8E97A3" }, { "corpo_claro", "AEB7C1" }, { "corpo_fio", "D3DAE1" }, { "corpo_escuro", "5D6570" }, { "borracha", "23262C" }, { "borracha2", "34383F" },
-        { "vidro", "BFE6EE" }, { "agua", "6FBFE8" },
+        { "vidro", "BFE6EE" }, { "agua", "6FBFE8" }, { "fumaca", "E9EDEE" },
         { "pele", "C98A5E" }, { "pele2", "B87849" }, { "camisa", "A9C6DC" }, { "punhoc", "F4F1E8" },
     };
 
@@ -151,20 +155,25 @@ public static class GameAssembler
             LockedDoor storeroom = BuildRooms(rooms, out Elevator elevator, out NavMeshData floor);
             Transform furniture = BuildFurniture(out Breakable[] vitals);
             Light[] lamps = BuildLights();
+            Transform traps = BuildTraps(lamps);
 
             Progress("Criando o jogador e a tela", 0.9f);
             PlayerAttack player = BuildPlayer();
             GameManager game = new GameObject("Jogo").AddComponent<GameManager>();
             Set(game, "breakablesRoot", furniture);
+            Set(game, "extrasRoot", traps);
             Set(game, "vitalPoints", vitals);
             GameHud hud = BuildHud(game, player, furniture.GetComponentsInChildren<Breakable>().Length);
             BuildKey(game, hud, storeroom, furniture);
             EvidenceCase evidence = BuildEvidence(game, player, furniture);
-            BuildAlarm(game, rooms, lamps);
+            OfficeAlarm alarm = BuildAlarm(game, player.transform, rooms, traps, lamps);
 
             Progress("Criando o chefe", 0.95f);
             PlayerHealth health = BuildPlayerHealth(player, game);
             BossBrain boss = BuildBoss(game, hud, health, elevator, floor, BuildGuardPosts(furniture, vitals), furniture);
+            Set(boss, "lights", alarm);
+            Set(player.GetComponent<PlayerGun>(), "boss", boss.GetComponent<BossHealth>());
+            ArmTraps(traps, alarm, boss.GetComponent<BossHealth>(), health);
             BuildShields(vitals);
             BuildMap(hud.transform, player, furniture, vitals, boss, evidence);
             BuildDefenseHud(hud, game, player, health, boss);
@@ -198,7 +207,7 @@ public static class GameAssembler
         List<string> needed = new List<string>
         {
             "Relogio", "Caneca", "Papeis", "Extintor", "Marreta", "Chave", "Porta_folha", "Elevador_folha",
-            "Punho_direito", "Punho_esquerdo", "Extintor_na_mao", "Marreta_na_mao", "Chefe", "Alarme",
+            "Punho_direito", "Punho_esquerdo", "Extintor_na_mao", "Marreta_na_mao", "Chefe", "Alarme", "Luminaria_fios", "Fumaca",
         };
         needed.AddRange(Rooms.Select(room => "Sala_" + room));
         needed.AddRange(ShieldModels);
@@ -357,7 +366,7 @@ public static class GameAssembler
     }
 
     // Abre um buraco no chão do chefe enquanto o objeto existir: ele desvia, e o caminho volta quando quebra
-    static void BlockBoss(GameObject target)
+    static void BlockBoss(GameObject target, float aboveFloor = 0f)
     {
         Bounds area = new Bounds();
         BoxCollider[] boxes = target.GetComponents<BoxCollider>();
@@ -367,6 +376,7 @@ public static class GameAssembler
             if (i == 0) area = box;
             else area.Encapsulate(box);
         }
+        area.Encapsulate(new Vector3(area.center.x, -aboveFloor, area.center.z));   // pendurado na parede: o buraco vai até o chão
 
         NavMeshObstacle obstacle = target.AddComponent<NavMeshObstacle>();
         obstacle.shape = NavMeshObstacleShape.Box;
@@ -955,6 +965,118 @@ public static class GameAssembler
         return lamps.ToArray();
     }
 
+    // ------------------------------------------------------------------ o que reage a tiro
+
+    // Luminárias do teto: lugar, visto de cima, e se está virada no sentido do Z.
+    // Em cada sala de ponto vital, uma fica bem em cima do posto do chefe.
+    static readonly (float x, float z, bool turned)[] CeilingLamps =
+    {
+        (-3f, -1.6f, false), (3f, -1.6f, false), (-3f, 2f, false), (3f, 2f, false),                 // administrativo
+        (-12f, -6.1f, false), (-7f, -6.1f, false), (-2f, -6.1f, false),                             // corredor
+        (3f, -6.1f, false), (8f, -6.1f, false), (12.4f, -6.1f, false),
+        (2.5f, -12.6f, false), (2.5f, -9.6f, false), (5.4f, -11.1f, false),                         // recepção
+        (9f, -11.1f, true), (12.2f, -11.1f, true), (-4f, -9.6f, true), (-4f, -12.6f, true),         // copa e almoxarifado
+        (-11.6f, -1.4f, true), (-11.6f, 1f, true), (-8f, -1.4f, true), (-8f, 1f, true),             // servidor
+        (-12f, -10.6f, false), (-12f, -13f, false), (-8.4f, -10.6f, false), (-8.4f, -13f, false),   // gerador
+        (8.4f, -1.8f, false), (8.4f, 1.4f, false), (11.8f, -1.8f, false), (11.8f, 1.4f, false),     // cofre
+    };
+
+    // Extintores que explodem, com as costas na parede: lugar e giro
+    static readonly (Vector3 place, float angle)[] Tanks =
+    {
+        (new Vector3(-7.4f, 1.05f, -4.7f), 180f), (new Vector3(7.4f, 1.05f, -4.7f), 180f),          // corredor
+        (new Vector3(-6f, 1.05f, -2.6f), 90f), (new Vector3(6.9f, 1.05f, -8.7f), -90f),             // administrativo e recepção
+        (new Vector3(7.1f, 1.05f, -9.1f), 90f), (new Vector3(-14f, 1.05f, 1.2f), 90f),              // copa e servidor
+        (new Vector3(-6.1f, 1.05f, -9.9f), -90f), (new Vector3(6.3f, 1.05f, 2.4f), 90f),            // gerador e cofre
+    };
+
+    static Transform BuildTraps(Light[] lights)
+    {
+        Transform parent = new GameObject("Reagem a tiro").transform;
+
+        // Cada luminária sustenta a luz mais perto dela; onde duas dividem a mesma, cada uma vale metade
+        Light Nearest(float x, float z) =>
+            lights.OrderBy(light => new Vector2(light.transform.position.x - x, light.transform.position.z - z).magnitude).First();
+        Light[] bulbs = CeilingLamps.Select(lamp => Nearest(lamp.x, lamp.z)).ToArray();
+        for (int i = 0; i < bulbs.Length; i++)
+        {
+            (float x, float z, bool turned) = CeilingLamps[i];
+            float angle = turned ? 90f : 0f;
+            Transform wires = SpawnModel("Luminaria_fios", parent, new Vector3(x, 3f, z), angle).transform;
+            GameObject spark = SpawnModel("Clarao", wires, new Vector3(0f, -0.22f, 0.03f), 0f);
+            spark.transform.localScale = Vector3.one * 0.6f;
+            spark.SetActive(false);
+            LooseWires loose = wires.gameObject.AddComponent<LooseWires>();
+            Set(loose, "spark", spark);
+            Set(loose, "buzz", Sound("faisca"));
+            wires.gameObject.SetActive(false);
+
+            GameObject copy = Place("Luminaria", parent, new Vector3(x, 3f, z), angle);
+            CeilingLamp lamp = copy.AddComponent<CeilingLamp>();
+            Set(lamp, "item", copy.GetComponent<Breakable>());
+            Set(lamp, "bulb", bulbs[i]);
+            Set(lamp, "share", 1f / bulbs.Count(bulb => bulb == bulbs[i]));
+            Set(lamp, "body", copy.GetComponentsInChildren<Renderer>()[0]);
+            Set(lamp, "offGlass", GetMaterial("E4DCC8"));
+            Set(lamp, "wires", wires.gameObject);
+            Set(lamp, "snapSound", Sound("luminaria_solta"));
+        }
+
+        SmokeCloud smoke = BuildSmoke();
+        foreach ((Vector3 place, float angle) in Tanks)
+        {
+            GameObject copy = Place("Extintor_parede", parent, place, angle);
+            BlockBoss(copy, place.y);
+            PressureTank tank = copy.AddComponent<PressureTank>();
+            Set(tank, "item", copy.GetComponent<Breakable>());
+            Set(tank, "bossDamage", 25);
+            Set(tank, "playerDamage", 15);
+            Set(tank, "smoke", smoke);
+            Set(tank, "blastSound", Sound("explosao"));
+        }
+        return parent;
+    }
+
+    // A explosão e a fumaça. A frente da nuvem aponta para longe da parede.
+    static SmokeCloud BuildSmoke()
+    {
+        GameObject cloud = new GameObject("Nuvem");
+        GameObject flash = SpawnModel("Clarao", cloud.transform, new Vector3(0f, 0f, -0.9f), 0f);
+        flash.transform.localScale = Vector3.one * 7f;
+        Light light = new GameObject("Luz da explosao").AddComponent<Light>();
+        Put(light.transform, flash.transform, new Vector3(0f, 0f, 0.1f), Quaternion.identity);
+        light.type = LightType.Point;
+        light.color = Hex("FFC46B");
+        light.intensity = 6f;
+        light.range = 9f;
+        light.shadows = LightShadows.None;
+
+        Transform[] puffs = new Transform[14];
+        for (int i = 0; i < puffs.Length; i++)
+        {
+            puffs[i] = SpawnModel("Fumaca", cloud.transform, Vector3.zero, 0f).transform;
+            puffs[i].localScale = Vector3.zero;
+        }
+
+        SmokeCloud smoke = cloud.AddComponent<SmokeCloud>();
+        Set(smoke, "flash", flash);
+        Set(smoke, "puffs", puffs);
+        return SavePrefab(cloud, "Nuvem").GetComponent<SmokeCloud>();
+    }
+
+    // Quem elas atingem só existe depois que o jogador e o chefe estão na cena
+    static void ArmTraps(Transform traps, OfficeAlarm alarm, BossHealth boss, PlayerHealth player)
+    {
+        foreach (Trap trap in traps.GetComponentsInChildren<Trap>())
+        {
+            Set(trap, "boss", boss);
+            Set(trap, "player", player);
+        }
+        foreach (CeilingLamp lamp in traps.GetComponentsInChildren<CeilingLamp>()) Set(lamp, "alarm", alarm);
+        foreach (PressureTank tank in traps.GetComponentsInChildren<PressureTank>())
+            Set(tank, "view", player.GetComponentInChildren<CameraShake>());
+    }
+
     // Sirenes com alto-falante, no alto das paredes: lugar e giro
     static readonly (Vector3 place, float angle)[] Alarms =
     {
@@ -968,7 +1090,7 @@ public static class GameAssembler
     static readonly string[] ArrivalSounds =
         { "apagao", "alarme", "elevador_chega", "elevador_porta", "chefe_bronca", "chefe_pedido" };
 
-    static void BuildAlarm(GameManager game, Transform rooms, Light[] lamps)
+    static OfficeAlarm BuildAlarm(GameManager game, Transform player, Transform rooms, Transform traps, Light[] lamps)
     {
         Transform parent = new GameObject("Alarme").transform;
         List<Light> beacons = new List<Light>();
@@ -989,13 +1111,15 @@ public static class GameAssembler
         Material lampGlow = GetMaterial(LampGlow);
         Set(alarm, "game", game);
         Set(alarm, "lamps", lamps);
-        Set(alarm, "ceilings", rooms.GetComponentsInChildren<Renderer>().Where(r => r.sharedMaterials.Contains(lampGlow)).ToArray());
+        Set(alarm, "viewer", player);
+        Set(alarm, "ceilings", rooms.GetComponentsInChildren<Renderer>().Concat(traps.GetComponentsInChildren<Renderer>()).Where(r => r.sharedMaterials.Contains(lampGlow)).ToArray());
         Set(alarm, "lampGlow", lampGlow);
         Set(alarm, "failureSound", Speaker(parent, "Som da queda de luz", Sound("apagao"), 0.8f, false));
         Set(alarm, "beacons", beacons.ToArray());
         Set(alarm, "domes", parent.GetComponentsInChildren<Renderer>());
         Set(alarm, "beaconGlow", GetMaterial(BeaconGlow));
         Set(alarm, "siren", Speaker(parent, "Som da sirene", Sound("alarme"), 0.4f, true));
+        return alarm;
     }
 
     // Som que se ouve igual no andar inteiro
@@ -1283,6 +1407,9 @@ public static class GameAssembler
 
         BossHealth health = boss.AddComponent<BossHealth>();
         Set(health, "game", game);
+        Set(health, "body", body);
+        Set(health, "head", Bone(model, "Cabeca"));
+        Set(health, "neck", Bone(model, "Pescoco"));
         Set(game, "boss", health);
         Set(voice, "health", health);
 
@@ -1400,6 +1527,7 @@ public static class GameAssembler
 
         AimHud aim = screen.AddComponent<AimHud>();
         Set(aim, "grab", player.GetComponent<PlayerGrab>());
+        Set(aim, "gun", player.GetComponent<PlayerGun>());
         Set(aim, "hud", hud);
         Set(aim, "dot", dot);
         Set(aim, "promptBox", prompt.gameObject);
@@ -1473,9 +1601,9 @@ public static class GameAssembler
     // Balas no canto, que só aparecem depois que o jogador pega a pistola
     static void BuildGunHud(GameHud hud, PlayerGun gun)
     {
-        RectTransform panel = Panel(hud.transform, "Pistola", new Vector2(1f, 0f), new Vector2(-36f, 36f), new Vector2(330f, 104f));
-        Text bullets = Label(panel, "Balas", "7 / 0", 46, Hex("FFF6E0"), TextAnchor.MiddleCenter, new Rect(0f, 42f, 330f, 58f));
-        Text keys = Label(panel, "Teclas", "", 24, Hex("F0BE3C"), TextAnchor.MiddleCenter, new Rect(0f, 8f, 330f, 36f));
+        RectTransform panel = Panel(hud.transform, "Pistola", new Vector2(1f, 0f), new Vector2(-36f, 36f), new Vector2(376f, 104f));
+        Text bullets = Label(panel, "Balas", "7 / 0", 46, Hex("FFF6E0"), TextAnchor.MiddleCenter, new Rect(0f, 42f, 376f, 58f));
+        Text keys = Label(panel, "Teclas", "", 22, Hex("F0BE3C"), TextAnchor.MiddleCenter, new Rect(0f, 8f, 376f, 36f));
         panel.gameObject.SetActive(false);
 
         GunHud view = hud.gameObject.AddComponent<GunHud>();
@@ -1487,6 +1615,35 @@ public static class GameAssembler
         Set(view, "normal", Hex("FFF6E0"));
         Set(view, "low", Hex("E0452F"));
         SetLayer(panel.gameObject, 5);
+
+        // O X que aparece em volta da mira quando o tiro vale, e a palavra embaixo
+        RectTransform mark = (RectTransform)new GameObject("Acerto", typeof(RectTransform)).transform;
+        Vector2 middle = new Vector2(0.5f, 0.5f);
+        Pin(mark, hud.transform, middle, Vector2.zero, new Vector2(80f, 80f));
+        Image[] lines = new Image[4];
+        for (int i = 0; i < lines.Length; i++)
+        {
+            float angle = 45f + 90f * i;
+            lines[i] = new GameObject("Risco " + (i + 1), typeof(RectTransform)).AddComponent<Image>();
+            lines[i].raycastTarget = false;
+            Pin(lines[i].rectTransform, mark, middle, Quaternion.Euler(0f, 0f, angle) * new Vector3(24f, 0f, 0f), new Vector2(20f, 5f));
+            lines[i].rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
+        }
+        mark.gameObject.SetActive(false);
+        RectTransform wordBox = Panel(hud.transform, "Palavra do acerto", middle, new Vector2(0f, -140f), new Vector2(230f, 58f));
+        Text word = Label(wordBox, "Palavra", "", 34, Hex("F0BE3C"), TextAnchor.MiddleCenter, new Rect(0f, 0f, 230f, 58f));
+        wordBox.gameObject.SetActive(false);
+
+        ShotHud shots = hud.gameObject.AddComponent<ShotHud>();
+        Set(shots, "gun", gun);
+        Set(shots, "mark", mark.gameObject);
+        Set(shots, "lines", lines);
+        Set(shots, "wordBox", wordBox.gameObject);
+        Set(shots, "word", word);
+        Set(shots, "special", Hex("F0BE3C"));
+        Set(shots, "specialSound", Sound("acerto"));
+        SetLayer(mark.gameObject, 5);
+        SetLayer(wordBox.gameObject, 5);
     }
 
     // A raiva do jogador: a barra embaixo, à esquerda, e os riscos de velocidade na tela toda

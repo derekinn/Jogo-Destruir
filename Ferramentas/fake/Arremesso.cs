@@ -7,7 +7,8 @@ static partial class Teste{
  static bool Punhos(){var h=Um<HandsView>();return Campo<Transform>(h,"rightHand").gameObject.activeSelf&&Campo<Transform>(h,"leftHand").gameObject.activeSelf;}
  static string Aviso2()=>Campo<GameObject>(Um<GameHud>(),"messageBox").activeSelf?Texto("messageText"):"";
  // chega perto, mira e pega
- static bool Pega(PlayerController pc,Breakable b){if(Mira(pc,b,Alcance(pc),out var p,out var d,true)==0)return false;Olha(pc,p,d);Harness.Quadro();Aperta("Pegar");Quadros(12);if(!Um<PlayerGrab>().Holding){Physics.SphereCast(p+Vector3.up*1.65f,.2f,d,out var h,2,GameLayers.HittableMask,QueryTriggerInteraction.Ignore);Console.WriteLine($"    nao pegou {b.name} de {p}: acertou {(h.collider==null?"nada":h.collider.name)} em {h.distance:F2}, jogador em {pc.transform.position}, leve {b.IsLight} livre {b.CanBePickedUp} morto {b.morto}");}return Um<PlayerGrab>().Holding;}
+ static bool Pega(PlayerController pc,Breakable b){if(Um<PlayerAttack>().GunOut){Aperta("Trocar");Quadros(20);}   // com a pistola na mao, o botao direito mira
+  if(Mira(pc,b,Alcance(pc),out var p,out var d,true)==0)return false;Olha(pc,p,d);Harness.Quadro();Aperta("Pegar");Quadros(12);if(!Um<PlayerGrab>().Holding){Physics.SphereCast(p+Vector3.up*1.65f,.2f,d,out var h,2,GameLayers.HittableMask,QueryTriggerInteraction.Ignore);Console.WriteLine($"    nao pegou {b.name} de {p}: acertou {(h.collider==null?"nada":h.collider.name)} em {h.distance:F2}, jogador em {pc.transform.position}, leve {b.IsLight} livre {b.CanBePickedUp} morto {b.morto}");}return Um<PlayerGrab>().Holding;}
  static Breakable Leve(PlayerController pc)=>Todos<Breakable>().First(b=>b.IsLight&&b.CanBePickedUp&&Mira(pc,b,Alcance(pc),out _,out _,true)>0);
  // parede entre a camera e o ponto?
  static bool Tapado(Vector3 a,Vector3 b)=>Physics.Linecast(a,b,1,QueryTriggerInteraction.Ignore);

@@ -8,6 +8,7 @@ public class GameManager : MonoBehaviour
 {
     [SerializeField] Transform breakablesRoot;                    // pai de tudo que quebra
     [SerializeField] Breakable[] vitalPoints = new Breakable[0];  // servidor, gerador e cofre
+    [SerializeField] Transform extrasRoot;                        // luminárias e extintores: dão prejuízo, mas não contam como objeto
     [SerializeField] BossHealth boss;                             // vazio: sem blindagem e sem luta
 
     public GameState State { get; private set; } = GameState.Exploring;
@@ -35,13 +36,19 @@ public class GameManager : MonoBehaviour
             item.Broken += OnBroken;
         }
         Remaining = Total;
+        foreach (Breakable item in extrasRoot.GetComponentsInChildren<Breakable>()) item.Broken += Charge;
+    }
+
+    void Charge(Breakable item)
+    {
+        Damage += item.Price;
+        ItemBroken?.Invoke(item);
     }
 
     void OnBroken(Breakable item)
     {
         Remaining--;
-        Damage += item.Price;
-        ItemBroken?.Invoke(item);
+        Charge(item);
         if (Array.IndexOf(vitalPoints, item) < 0) return;
 
         VitalsDown++;

@@ -31,10 +31,10 @@ public class GunHud : MonoBehaviour
 
         bulletsText.text = gun.Loaded + " / " + gun.Spare;
         bulletsText.color = gun.Loaded == 0 ? low : normal;
-        keysText.text = gun.Reloading ? "Recarregando" : gun.IsOut ? "R recarrega • Q guarda" : "Q puxa a pistola";
+        keysText.text = gun.Reloading ? "Recarregando" : gun.IsOut ? "Direito mira • R recarrega • Q guarda" : "Q puxa a pistola";
     }
 
-    void OnTaken() => hud.Say("Desert Eagle do chefe: Q puxa e guarda, R recarrega", 6f);
+    void OnTaken() => hud.Say("Desert Eagle do chefe: botão direito mira, R recarrega, Q guarda", 6f);
     void OnFoundBullets(int amount) => hud.Say(gun.Owned ? "Mais " + amount + " balas" : "Balas? Então tem uma pistola por aqui");
     void OnRanOut() => hud.Say("Acabaram as balas");
 }

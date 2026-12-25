@@ -48,6 +48,7 @@ public class Breakable : MonoBehaviour
         toughness -= damage;
         if (toughness <= 0)
         {
+            if (TryGetComponent(out CeilingLamp lamp) && lamp.Drop()) return true;   // só quebra quando chega ao chão
             Break(hitPoint, direction, force);
             return true;
         }

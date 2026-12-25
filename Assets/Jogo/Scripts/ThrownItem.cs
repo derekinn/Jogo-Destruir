@@ -1,8 +1,9 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 // Vai no objeto que o chefe ou o jogador pega. Enquanto está na mão, o objeto segue as mãos;
-// depois voa em curva até acertar alguém ou bater em alguma coisa.
+// depois voa em curva até acertar alguém ou bater em alguma coisa. Um tiro quebra o que é do chefe, na mão dele ou no ar.
 public class ThrownItem : MonoBehaviour
 {
     const float BossSpeed = 11f;      // metros por segundo
@@ -12,6 +13,9 @@ public class ThrownItem : MonoBehaviour
     const float Spin = 400f;          // graus por segundo
     const float BelowAim = 0.14f;     // o jogador segura com o topo do objeto logo abaixo da mira
     const float FromFace = 0.45f;     // da câmera até a parte de trás do objeto
+    const float EasyShot = 0.12f;     // folga para o tiro no ar: ele vem depressa
+
+    static readonly List<ThrownItem> fromBoss = new List<ThrownItem>();
 
     Breakable item;
     Vector3 middleOffset;             // do pé do objeto até o meio dele
@@ -36,6 +40,32 @@ public class ThrownItem : MonoBehaviour
         thrown.item = item;
         thrown.middleOffset = size.center;
         thrown.half = size.extents;
+        return thrown;
+    }
+
+    void OnDisable() => fromBoss.Remove(this);
+
+    // O primeiro objeto do chefe que a bala acha até esta distância, ou null
+    public static ThrownItem InTheWay(Vector3 from, Vector3 way, float distance)
+    {
+        ThrownItem first = null;
+        foreach (ThrownItem thrown in fromBoss)
+        {
+            float along = Vector3.Dot(thrown.middle - from, way);
+            float size = Mathf.Min(0.5f, Mathf.Max(thrown.half.x, thrown.half.y, thrown.half.z)) + EasyShot;
+            if (along <= 0f || along >= distance || Vector3.Distance(from + way * along, thrown.middle) > size) continue;
+            first = thrown;
+            distance = along;
+        }
+        return first;
+    }
+
+    // O chefe pega: daqui em diante, dá para acertar com um tiro
+    public static ThrownItem TakeForBoss(Breakable item)
+    {
+        ThrownItem thrown = Take(item);
+        thrown.middle = item.transform.TransformPoint(thrown.middleOffset);
+        fromBoss.Add(thrown);
         return thrown;
     }
 

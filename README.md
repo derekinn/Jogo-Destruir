@@ -34,7 +34,7 @@ Se o menu **Jogo** não aparecer, abra **Window > General > Console** e veja a p
 | WASD ou setas | Anda |
 | Mouse | Olha |
 | Botão esquerdo | Bate; pode segurar |
-| Botão direito | Pega o objeto leve que está na mira; depois, qualquer botão arremessa |
+| Botão direito | Pega o objeto leve que está na mira; depois, qualquer botão arremessa. Com a pistola na mão, segurar mira |
 | Espaço | Com a raiva cheia, dá uma investida |
 | Tab | Enquanto está apertado, abre a pasta de provas |
 | Q | Puxa e guarda a pistola, depois que você acha |
@@ -109,6 +109,9 @@ Para mudar o quanto enche, a velocidade ou a força, selecione **Jogador** na ce
 
 - **Força:** 5, de qualquer distância. Quebra o mesmo que o extintor, com vidro e servidor; a grade, a porta de aço, o gerador e o cofre continuam pedindo a marreta.
 - **No chefe:** conta como um golpe na defesa e tira 5 de vida na luta final.
+- **Mirar:** segure o botão direito. A visão aproxima, e você anda e vira mais devagar. Para pegar objetos com o botão direito, guarde a pistola com Q.
+- **Na cabeça:** conta como dois golpes na defesa e tira 10 na luta final, mirando ou não.
+- **No ar:** um tiro quebra o que o chefe arremessa, na mão dele ou voando.
 - **Coice:** a mira pula e volta sozinha para o lugar antes do tiro seguinte. Um tiro a cada meio segundo.
 - **Recarregar:** leva 1,6 segundo. Com o pente vazio, o ferrolho trava atrás e ela recarrega sozinha.
 - **Sem balas:** o jogador guarda a pistola e volta para a ferramenta.
@@ -117,6 +120,19 @@ Para mudar o quanto enche, a velocidade ou a força, selecione **Jogador** na ce
 As cápsulas e os pentes vazios ficam no chão por 20 segundos.
 
 Para mudar a força, o coice, o tempo entre tiros ou a recarga, selecione **Jogador** na cena e veja o componente **Player Gun**. As caixas de balas ficam em **Salas** e podem ser arrastadas.
+
+## O que reage a tiro
+
+Com a pistola na mão, a mira avisa nas três primeiras vezes o que dá para atirar.
+
+- **Luminárias do teto:** com um tiro, caem. No chefe, derrubam de uma vez na defesa e tiram 18 na luta final. Em você, tiram 10. Há uma bem em cima de cada lugar onde o chefe fica de guarda.
+- **Escuro:** a luz de cada luminária que cai apaga. Numa sala apagada, o chefe não arremessa em quem está a mais de 5 metros.
+- **Extintores com a placa amarela:** são oito, um em cada sala e dois no corredor, menos no almoxarifado. Explodem, quebram o que está em volta e derrubam o chefe a menos de 2,7 metros: de uma vez na defesa e tirando 25 na luta final. Em você, a menos de 1,9 metro, tiram 15.
+- **Fumaça:** dura uns 11 segundos. O chefe não vê através dela: não arremessa e, na luta final, vai até onde viu você por último. De perto, ele ainda acerta.
+
+Eles também caem ou explodem com um golpe de extintor ou de marreta ou com um objeto arremessado. O preço entra no prejuízo, mas eles não contam nos objetos inteiros.
+
+Ficam em **Reagem a tiro** na cena. A força e o alcance estão nos componentes **Ceiling Lamp** e **Pressure Tank**, e o tempo da fumaça, no prefab **Nuvem**.
 
 ## A defesa
 
@@ -128,7 +144,7 @@ Para mudar a força, o coice, o tempo entre tiros ou a recarga, selecione **Joga
 
 ## A luta final
 
-- **Vida do chefe:** 100 pontos. Um golpe de marreta tira 4, um tiro tira 5 e um objeto arremessado tira 6.
+- **Vida do chefe:** 100 pontos. Um golpe de marreta tira 4, um tiro tira 5, na cabeça 10, e um objeto arremessado tira 6.
 - **Ele não para:** vai atrás de você em qualquer sala. Você anda mais rápido que ele.
 - **Soco e arremesso:** iguais aos da defesa, mas a menos de 4 metros ele não arremessa: vem direto dar soco. Quem fica parado trocando golpes perde: recue quando ele armar o braço e volte a bater.
 - **Se você desmaiar:** acorda na recepção com a vida cheia, e o chefe também recupera a dele. O que quebrou continua quebrado.

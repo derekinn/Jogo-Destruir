@@ -70,7 +70,7 @@ static partial class Teste{
 
  static void Regras(){
   // ---- arremessos: de quanto em quanto tempo, conforme o que sobrou
-  foreach(var (alvo,quer) in new[]{(1f,2f),(.5f,3f),(.2f,5f)}){var r=Cerco(210,0);var th=Campo<Breakable[]>(r.bb,"throwables");foreach(var b in Todos<Breakable>().Where(b=>!th.Contains(b)&&!b.Locked).Concat(th.OrderBy(b=>b.name)).ToList()){if(r.g.IntactRatio<=alvo||b.morto||b.IsBroken)continue;Quebra(b);}Harness.Quadro();float razao=r.g.IntactRatio;
+  foreach(var (alvo,quer) in new[]{(1f,2f),(.5f,3f),(.2f,5f)}){var r=Cerco(210,0);var th=Campo<Breakable[]>(r.bb,"throwables");foreach(var b in Todos<Breakable>().Where(b=>!th.Contains(b)&&!b.Locked&&b.GetComponentInParent<Trap>()==null).Concat(th.OrderBy(b=>b.name)).ToList()){if(r.g.IntactRatio<=alvo||b.morto||b.IsBroken)continue;Quebra(b);}Harness.Quadro();float razao=r.g.IntactRatio;
    r.pc.transform.position=Longe[0];int n0=r.g.Remaining,d0=r.g.Damage;var h0=r.an.historia.Count;var vistos=new HashSet<Breakable>();int soma=0;float maoErro=0;float t0=Time.time;
    while(Time.time-t0<quer*5+1){Harness.Quadro();foreach(var t in Todos<ThrownItem>())if(vistos.Add(t.GetComponent<Breakable>()))soma+=t.GetComponent<Breakable>().Price;var hd=Campo<ThrownItem>(r.bb,"held");if(hd!=null){var mao=(Campo<Transform>(r.bb,"leftHand").position+Campo<Transform>(r.bb,"rightHand").position)/2;var meio=Campo<Vector3>(hd,"middle");maoErro=MathF.Max(maoErro,Plano(meio-mao));}}
    while(Todos<ThrownItem>().Count>0)Harness.Quadro();var ts=r.an.historia.Skip(h0).Where(h=>h.Item2=="Arremessar").Select(h=>h.Item1).ToList();float passo=ts.Count>1?ts.Zip(ts.Skip(1),(a,b)=>b-a).Max():0,passo0=ts.Count>1?ts.Zip(ts.Skip(1),(a,b)=>b-a).Min():0;

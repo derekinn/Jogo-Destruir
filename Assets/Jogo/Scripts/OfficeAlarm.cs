@@ -3,6 +3,7 @@ using UnityEngine;
 
 // Luz e sirenes do andar. A cada ponto vital que cai, a luz falha e volta mais fraca; no último, quase tudo apaga.
 // No primeiro, as sirenes também tocam, e as luzes vermelhas ficam acesas até o fim.
+// Luminária derrubada não acende mais, e a sala dela escurece.
 public class OfficeAlarm : MonoBehaviour
 {
     // A luz falhando: tempo em segundos e quanto sobra dela. O som apagao.wav segue estes mesmos tempos.
@@ -15,6 +16,10 @@ public class OfficeAlarm : MonoBehaviour
         new Vector2(2.6f, 1f),
     };
     const float SirenStart = 1.8f;
+    const float LampReach = 6f;       // até onde uma luz do teto conta para a sala estar clara
+    const float Gloom = 0.7f;         // quanto da luz de base some numa sala apagada
+
+    [SerializeField] Transform viewer;                          // o jogador
 
     [SerializeField] GameManager game;
 
@@ -38,7 +43,12 @@ public class OfficeAlarm : MonoBehaviour
     float level = 1f;      // luz do teto agora
     float beacon;          // força das luzes vermelhas agora, 0 apagadas
     float lampPower, sirenVolume;
+    float gloom;           // 0 a sala do jogador tem luz, 1 está apagada
+    float[] left;          // quanto sobra de cada luz do teto, de 0 a 1
+    bool someLost;
     Color lampColor, beaconColor, sky, equator, ground;
+
+    public Material LampGlow => lampGlow;
 
     void Awake()
     {
@@ -47,6 +57,7 @@ public class OfficeAlarm : MonoBehaviour
         lampColor = lampGlow.GetColor("_EmissionColor");
         beaconColor = beaconGlow.GetColor("_EmissionColor");
         lampPower = lamps[0].intensity;
+        left = System.Array.ConvertAll(lamps, lamp => 1f);
         sirenVolume = siren.volume;
         sky = RenderSettings.ambientSkyColor.linear;
         equator = RenderSettings.ambientEquatorColor.linear;
@@ -73,8 +84,39 @@ public class OfficeAlarm : MonoBehaviour
         else beacon = down == game.VitalsTotal ? beaconPowerFight : beaconPowerAfter;
     }
 
+    // Uma luminária caiu: a luz dela apaga, ou enfraquece se outra ainda ajuda
+    public void LoseLamp(Light lamp, float share)
+    {
+        int index = System.Array.IndexOf(lamps, lamp);
+        left[index] = Mathf.Max(0f, left[index] - share);
+        someLost = true;
+        SetLight(level);
+    }
+
+    // 0 com todas as luzes em volta acesas, 1 com todas no chão. A luz do outro lado da parede não conta.
+    public float DarknessAt(Vector3 feet)
+    {
+        if (!someLost) return 0f;
+        float all = 0f, lost = 0f;
+        Vector3 eyes = feet + Vector3.up * 2f;
+        for (int i = 0; i < lamps.Length; i++)
+        {
+            Vector3 lamp = lamps[i].transform.position;
+            float near = 1f - new Vector2(lamp.x - feet.x, lamp.z - feet.z).magnitude / LampReach;
+            if (near <= 0f || Physics.Linecast(eyes, lamp, 1, QueryTriggerInteraction.Ignore)) continue;
+            all += near;
+            lost += near * (1f - left[i]);
+        }
+        return all > 0f ? lost / all : 0f;
+    }
+
     void Update()
     {
+        if (someLost)
+        {
+            gloom = Mathf.MoveTowards(gloom, DarknessAt(viewer.position), Time.deltaTime / 0.35f);
+            SetAmbient();
+        }
         if (beacon > 0f) Pulse(0.5f - 0.5f * Mathf.Cos(Time.time * 0.8f * 2f * Mathf.PI));
     }
 
@@ -117,10 +159,15 @@ public class OfficeAlarm : MonoBehaviour
     void SetLight(float amount)
     {
         level = amount;
-        foreach (Light lamp in lamps) lamp.intensity = lampPower * amount;
+        for (int i = 0; i < lamps.Length; i++) lamps[i].intensity = lampPower * amount * left[i];
         lampGlow.SetColor("_EmissionColor", lampColor * amount);
 
-        float soft = Mathf.Lerp(0.3f, 1f, amount);   // a luz do dia continua entrando pelas janelas
+        SetAmbient();
+    }
+
+    void SetAmbient()
+    {
+        float soft = Mathf.Lerp(0.3f, 1f, level) * (1f - Gloom * gloom);   // a luz do dia continua entrando pelas janelas
         RenderSettings.ambientSkyColor = (sky * soft).gamma;
         RenderSettings.ambientEquatorColor = (equator * soft).gamma;
         RenderSettings.ambientGroundColor = (ground * soft).gamma;

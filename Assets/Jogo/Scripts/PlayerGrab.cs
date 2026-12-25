@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Botão direito: pega o objeto leve que está na mira. Com ele nas mãos, qualquer botão arremessa.
-// Serve para quebrar de longe, e o que foi arremessado se quebra junto.
+// Serve para quebrar de longe, e o que foi arremessado se quebra junto. Com a pistola na mão, o botão direito é a mira dela.
 public class PlayerGrab : MonoBehaviour
 {
     const Tool Strength = Tool.Extinguisher;   // quebra vidro, mas não a grade nem a porta de aço
@@ -62,6 +62,8 @@ public class PlayerGrab : MonoBehaviour
             if (grab.WasPressedThisFrame()) TryToThrow();
             return;
         }
+
+        if (attack.GunOut) return;
 
         Breakable target = null;
         if (Physics.SphereCast(cam.position, radius, cam.forward, out RaycastHit hit, reach,
